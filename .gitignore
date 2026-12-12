@@ -5,3 +5,5 @@
 uploads/*
 config.php
 tmp/*
+data/*
+!data/.gitkeep

@@ -54,10 +54,12 @@ Your PHP needs:
  - SQLite (for database)
  - apcu\_cache (for cache)
 
+PHP needs to write to `data/` (SQLite keeps its `-wal` and `-shm` files beside the database), to `uploads/` and to the `sessionSavePath` directory. Everything else, the code and `config.php` included, can be read-only to it.
+
 Set up database and configuration:
 
 ```
-$ sqlite3 threadbare.db < db.sql
+$ sqlite3 data/threadbare.db < db.sql
 $ cp config.php.template config.php
 $ vim config.php # Add your API keys and set website URL
 ```
