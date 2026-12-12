@@ -2,8 +2,9 @@
 # Runs with the suite from the CI pull request (tests/run.sh).
 source "$(dirname "$0")/../lib.sh"; start
 t=$(csrf g login)
-# fail IP: a wrong login sent with X-Forwarded-For: IP, printing the status (429 once rate limited)
-fail() { C -b "$(J g)" -c "$(J g)" -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" --data-urlencode "csrf=$t" -d username=alice -d password=wrong-password "$B/login"; }
+# fail IP: a wrong login sent with X-Forwarded-For: IP, printing the status (429 once rate limited). Each is for a
+# different account, as logins are limited per account too
+fail() { C -b "$(J g)" -c "$(J g)" -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" --data-urlencode "csrf=$t" -d username=nobody$RANDOM$RANDOM -d password=wrong-password "$B/login"; }
 for i in 1 2 3 4 5; do fail 192.0.2.$i >/dev/null; done
 check "without clientIpHeader the header is ignored" "$(fail 192.0.2.9)" 429
 
