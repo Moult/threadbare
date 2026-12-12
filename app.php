@@ -33,8 +33,9 @@ if (empty($_SESSION['csrf']) || !is_array($_SESSION['csrf'])) {
 header("Content-Security-Policy: default-src 'self'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://www.youtube.com; style-src 'self' https://hcaptcha.com https://*.hcaptcha.com; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com; img-src * data: blob:; media-src 'self' " . $config['cspUrls'] . ';');
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-    header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
+$hsts = $config['hsts'] ?? 'max-age=31536000';
+if ($hsts !== '' && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    header('Strict-Transport-Security: ' . $hsts);
 }
 header('Referrer-Policy: no-referrer-when-downgrade');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
