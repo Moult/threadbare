@@ -36,7 +36,7 @@ header('X-Content-Type-Options: nosniff');
 if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
 }
-header('Referrer-Policy: no-referrer-when-downgrade');
+header('Referrer-Policy: strict-origin-when-cross-origin'); // Other sites learn the forum's address, not which page
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 
 $baseurl = $config['baseurl'];
