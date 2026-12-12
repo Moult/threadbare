@@ -186,7 +186,9 @@ function checkCaptcha($config)
     curl_setopt($verify, CURLOPT_CONNECTTIMEOUT, 5); // A request waiting on a slow service holds a PHP worker
     curl_setopt($verify, CURLOPT_TIMEOUT, 10);
     $response = curl_exec($verify);
-    $responseData = json_decode($response);
+    $responseData = json_decode((string) $response);
+    if (!isset($responseData->success)) // Sign-ups and resets are refused until it's back, so say why
+        error_log('hCaptcha could not be asked, so a form was refused: ' . (curl_error($verify) ?: 'unexpected answer'));
     return !empty($responseData->success);
 }
 
@@ -1296,6 +1298,8 @@ function getThreadId(PDO $db, int $postId): int
 
 function isSpam($config, $baseurl, $content)
 {
+    if ($config['akismetKey'] === '') // Not used
+        return false;
     $request = 'api_key=' . urlencode($config['akismetKey'])
         . '&blog=' . urlencode($baseurl)
         . '&user_ip=' . urlencode(clientIp($config))
@@ -1331,6 +1335,8 @@ function isSpam($config, $baseurl, $content)
     }
     if ('true' === ($response[1] ?? '')) // Unset when Akismet couldn't be reached
         return true;
+    if ('false' !== ($response[1] ?? '')) // Posts aren't refused while it's down, so say they went unchecked
+        error_log('Akismet could not be asked, so a post went unchecked: ' . (($errstr ?? '') ?: 'unexpected answer ' . substr($response[1] ?? '', 0, 100)));
     return false;
 }
 
