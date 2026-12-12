@@ -18,7 +18,7 @@ return [
     'baseurl' => '$B/', 'websiteTitle' => 'Test Forum', 'tags' => ['question', 'showcase', 'intro', 'introduction'],
     'blurb' => 'Test', 'iqQuestion' => 'Colour?', 'iqAnswer' => 'black', 'emailFrom' => 'noreply@example.invalid',
     'maxUploadMb' => 5, 'salt' => 'test salt', 'cspUrls' => '', 'sessionSavePath' => '$WORK/sessions',
-    'akismetKey' => '', 'sendGridKey' => '', 'hCaptchaSiteKey' => '', 'hCaptchaSecretKey' => '',
+    'akismetKey' => 'test-key', 'sendGridKey' => '', 'hCaptchaSiteKey' => '', 'hCaptchaSecretKey' => '',
     'adminUsernames' => ['admin'], 'trustedUsernames' => ['alice', 'bob', 'mallory'],
 ];
 EOF
