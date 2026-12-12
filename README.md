@@ -102,3 +102,10 @@ $ VERBOSE=1 tests/run.sh  # show every check
 ```
 
 Each test in `tests/t/` gets a fresh copy of the forum in a temporary directory, served by PHP's built-in server and driven with curl. Tests run side by side, each on its own port (from 8099 up). Email goes to a log file, hCaptcha always passes, Akismet is never contacted and passwords are hashed cheaply, so no API keys are needed and the suite takes a few seconds. APCu is used if loaded (with `apc.enable_cli=1`), otherwise a stand-in is used. GitHub Actions runs the tests on PHP 8.1-8.5 for every push and pull request.
+
+## Logs
+
+The forum keeps no log of its own. What goes wrong is written to PHP's error log (`error_log` in `php.ini`, or php-fpm's `php_admin_value[error_log]`), so set `log_errors = On` and `display_errors = Off`, and look at it now and then:
+
+ - A line starting `SendGrid did not send an email` means an email wasn't sent, with SendGrid's reason. Sign-ups and password resets show an error page when this happens, but reply notifications fail silently, so it is worth an alert, e.g. a cron job that mails you when `grep -c 'SendGrid did not send' /path/to/php-error.log` goes up.
+ - `PHP Fatal error` and `PHP Warning` lines are bugs or a broken setup (a database that can't be written, a missing extension).
