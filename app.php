@@ -322,6 +322,17 @@ function deleteUser($db, $id)
     $query->execute();
 }
 
+// Sign-ups nobody verified within a week are removed, so they don't hold a username or an email address for good.
+// A week counts from the last verification email, and an account with posts (an imported one, say) is never removed.
+function deleteStaleSignups($db)
+{
+    $query = $db->prepare('DELETE FROM users WHERE is_verified = 0
+        AND id NOT IN (SELECT user_id FROM verifications WHERE ts_created > :since)
+        AND NOT EXISTS (SELECT 1 FROM posts WHERE user_id = users.id)');
+    $query->bindValue(':since', time() - 7 * 86400);
+    $query->execute();
+}
+
 function addUser($db)
 {
     $query = $db->prepare('INSERT INTO users(username, password, email, is_verified) VALUES(:username, :password, :email, 0)');
@@ -441,7 +452,8 @@ function sendNotificationEmails($config, $db, $threadId, $userId, $poster, $post
     if (!empty($matches[1])) {
         $usernames = array_slice(array_unique(array_map('strtolower', $matches[1])), 0, 20);
         foreach ($usernames as $username) {
-            $query = $db->prepare('SELECT email FROM users WHERE LOWER(username) = LOWER(:username) AND notifications = 1 LIMIT 1');
+            // Only verified accounts: an unverified one may carry the address of someone who never signed up
+            $query = $db->prepare('SELECT email FROM users WHERE LOWER(username) = LOWER(:username) AND notifications = 1 AND is_verified = 1 LIMIT 1');
             $query->bindValue(':username', $username, PDO::PARAM_STR);
             $query->execute();
             $email = $query->fetchColumn();
@@ -1548,6 +1560,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     checkRateLimit($config, $data, 'register', 5, 300);
     if (checkCaptcha($config) === FALSE)
         render(403, '403', $data);
+    deleteStaleSignups($db);
     $data['errors'] = validateRegistration($config, $db);
     if (count($data['errors']) === 0) {
         $userId = addUser($db);
@@ -1967,8 +1980,8 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
         $stmt->execute();
         $results = $stmt->fetchAll(PDO::FETCH_COLUMN, 0);
     }
-    // Not people with posts awaiting approval, as those accounts are often spam
-    $stmt = $db->prepare("SELECT username FROM users WHERE username LIKE :query ESCAPE '\\'
+    // Not people with posts awaiting approval, as those accounts are often spam, nor sign-ups nobody has verified
+    $stmt = $db->prepare("SELECT username FROM users WHERE username LIKE :query ESCAPE '\\' AND is_verified = 1
         AND NOT EXISTS (SELECT 1 FROM posts WHERE user_id = users.id AND is_approved = 0) ORDER BY username LIMIT 5");
     $stmt->bindValue(':query', $query);
     $stmt->execute();
