@@ -10,6 +10,8 @@ if ($path === '/__test/clear-rate-limits') {
     }
     exit;
 }
+if (($_SERVER['HTTP_X_TEST_HTTPS'] ?? '') === 'on') // The built-in server is HTTP only; this is how a test asks for an HTTPS page
+    $_SERVER['HTTPS'] = 'on';
 if ($path !== '/' && is_file($_SERVER['DOCUMENT_ROOT'] . $path))
     return false;
 require $_SERVER['DOCUMENT_ROOT'] . '/index.php';
