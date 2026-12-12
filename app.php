@@ -487,26 +487,22 @@ function sendNotificationEmails($config, $db, $threadId, $userId, $poster, $post
 
 function checkVerificationCode($config, $db, $code, $purpose)
 {
-    if (isset($_SESSION['user_id']) && in_array($_SESSION['username'], $config['adminUsernames'])) {
-        $query = $db->prepare('SELECT id FROM users WHERE username = :code LIMIT 1');
-        $query->bindValue(':code', $code);
-        $query->execute();
-        $userId = $query->fetchColumn(0);
-        if (!$userId)
-            return FALSE;
-        return $userId;
-    }
     $query = $db->prepare('SELECT user_id FROM verifications WHERE code = :code AND purpose = :purpose AND ts_created > :since LIMIT 1');
     $query->bindValue(':code', $code);
     $query->bindValue(':purpose', $purpose);
     $query->bindValue(':since', time() - 86400);
     $query->execute();
     $userId = $query->fetchColumn(0);
-    if (!$userId)
+    // A code only works for its owner: being logged in as someone else doesn't make it yours
+    if ($userId && (!isset($_SESSION['user_id']) || (int) $userId === (int) $_SESSION['user_id']))
+        return $userId;
+    if (!isAdmin($config))
         return FALSE;
-    if (isset($_SESSION['user_id']) && (int) $userId !== (int) $_SESSION['user_id'])
-        return FALSE; // A code only works for its owner: being logged in as someone else doesn't make it yours
-    return $userId;
+    // An admin can also give anyone's username in place of a code
+    $query = $db->prepare('SELECT id FROM users WHERE username = :code LIMIT 1');
+    $query->bindValue(':code', $code);
+    $query->execute();
+    return $query->fetchColumn(0);
 }
 
 function isEmailTaken($db, $email, $userId)
