@@ -1,3 +1,6 @@
+// Where the forum is, which needn't be the top of the site: this script is served from there
+const baseurl = new URL(".", document.currentScript.src).href;
+
 document.addEventListener("DOMContentLoaded", () => {
     const textarea = document.getElementById("content");
 
@@ -49,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
         formData.append("csrf", document.querySelector("input[name=csrf]").value);
         formData.append("useJS", "true");
 
-        fetch(window.location.origin + "/upload", {
+        fetch(baseurl + "upload", {
           method: "POST",
           body: formData
         })
@@ -136,13 +139,13 @@ document.addEventListener("DOMContentLoaded", () => {
     triggerStart = cursorPos - term.length - 1;
 
     try {
-        const match = window.location.pathname.match(/^\/thread\/(\d+)/);
+        const match = window.location.href.slice(baseurl.length).match(/^thread\/(\d+)/);
         const threadId = match ? match[1] : null;
         let res;
         if (threadId) {
-          res = await fetch(`/mention/${threadId}/@${encodeURIComponent(term)}`);
+          res = await fetch(`${baseurl}mention/${threadId}/@${encodeURIComponent(term)}`);
         } else {
-          res = await fetch(`/mention/@${encodeURIComponent(term)}`);
+          res = await fetch(`${baseurl}mention/@${encodeURIComponent(term)}`);
         }
       suggestions = await res.json();
 
