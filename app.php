@@ -286,6 +286,11 @@ function validateRegistration($config, $db)
     if (isset($_POST['answer']) && strtolower($_POST['answer']) != strtolower($config['iqAnswer'])) {
         $errors[] = 'The answer is wrong.';
     }
+    // A name config.php gives admin or trusted rights to can't be signed up for, or whoever got there first would have them
+    $reserved = array_map('strtolower', array_merge($config['adminUsernames'], $config['trustedUsernames']));
+    if (isset($_POST['username']) && is_string($_POST['username']) && in_array(strtolower($_POST['username']), $reserved)) {
+        $errors[] = 'Username or email may already be registered.';
+    }
     if (isset($_POST['username']) && isset($_POST['email'])) {
         // Usernames differing only in case would look alike and share @mentions
         $query = $db->prepare('SELECT COUNT(id) FROM users WHERE LOWER(username) = LOWER(:username) OR email = :email');

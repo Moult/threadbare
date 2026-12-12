@@ -15,6 +15,7 @@ return [
     'sendGridKey' => '',
     'hCaptchaSiteKey' => '',
     'hCaptchaSecretKey' => '',
+    // Add a username here only once its account exists: the names listed can't be signed up for
     'adminUsernames' => [],
     'trustedUsernames' => [],
     // Behind a CDN or reverse proxy only: the header it puts the visitor's address in, e.g. 'CF-Connecting-IP' or
