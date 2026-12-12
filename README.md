@@ -66,6 +66,8 @@ Rate limits count visitors by IP address (IPv6 by /64). If the site is behind a 
 
 Cached pages and rate limit counters share APCu's memory, which is 32 MB by default. When it fills, APCu can throw everything away, rate limit counters included. Give it room for every page a guest can load (about 12 KB each) by setting `apc.shm_size=256M` in `php.ini`.
 
+Sessions are files in `sessionSavePath`. The forum deletes those unused for 30 days itself, so no cron job is needed, and someone who doesn't visit for 30 days is logged out.
+
 Nginx:
 
 ```

@@ -15,6 +15,12 @@ ini_set('session.use_trans_sid', 0);
 ini_set('session.cache_limiter', 'nocache');
 ini_set('session.save_handler', 'files'); // The check below looks for the session's file
 ini_set('session.save_path', $config['sessionSavePath']);
+// PHP only deletes old session files if asked to: Debian and Ubuntu turn that off and clean just their own directory.
+// So about one visit in a thousand with a session deletes the files of sessions unused for 30 days, which is also how
+// long someone stays logged in without visiting (the default is 24 minutes).
+ini_set('session.gc_maxlifetime', 30 * 86400);
+ini_set('session.gc_probability', 1);
+ini_set('session.gc_divisor', 1000);
 
 // Each new session is a file, and a client that never keeps its cookie (most bots) would get one per request. So a
 // session is only picked up here if the visitor already has one; pages with a form start one, further down.
