@@ -22,4 +22,7 @@ return [
     // 'X-Forwarded-For', so rate limits count visitors rather than the proxy. Anyone can send this header, so only
     // set it when the site can't be reached except through the proxy.
     'clientIpHeader' => '',
+    // The Strict-Transport-Security header sent over HTTPS. Add '; includeSubDomains; preload' only if every
+    // subdomain is HTTPS too and you mean to join the browsers' preload list, which is hard to leave. '' sends none.
+    'hsts' => 'max-age=31536000',
 ];
