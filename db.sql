@@ -62,8 +62,11 @@ CREATE TABLE "thread_reads" (
 	"user_id"	INTEGER NOT NULL,
 	"thread_id"	INTEGER NOT NULL,
 	"last_read_at"	INTEGER NOT NULL,
-    PRIMARY KEY ("user_id", "thread_id")
+    PRIMARY KEY ("user_id", "thread_id"),
+    FOREIGN KEY("user_id") REFERENCES "users"("id") ON DELETE CASCADE,
+    FOREIGN KEY("thread_id") REFERENCES "threads"("id") ON DELETE CASCADE
 );
+CREATE INDEX thread_reads_thread_id ON thread_reads(thread_id);
 
 CREATE TABLE votes (
     user_id INTEGER NOT NULL,
