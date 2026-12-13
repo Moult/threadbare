@@ -22,8 +22,8 @@ run_test() {
     export WORK=$(mktemp -d) PORT=$2
     out=$(bash "$TESTS/t/$name.sh" 2>&1); status=$?
     [ -f "$WORK/server.pid" ] && kill "$(cat "$WORK/server.pid")" 2>/dev/null
-    if grep -q 'PHP Fatal' "$WORK/php-errors.log" 2>/dev/null && ! grep -q 'EXPECT_FATAL' "$TESTS/t/$name.sh"; then
-        out+=$'\n  FAIL PHP fatal error:'$'\n'"$(grep -A3 'PHP Fatal' "$WORK/php-errors.log" | head -8)"
+    if grep -q 'PHP Fatal\|Uncaught ' "$WORK/php-errors.log" 2>/dev/null && ! grep -q 'EXPECT_FATAL' "$TESTS/t/$name.sh"; then
+        out+=$'\n  FAIL PHP fatal error:'$'\n'"$(grep -A3 'PHP Fatal\|Uncaught ' "$WORK/php-errors.log" | head -8)"
         status=1
     fi
     echo "$out" > "$RESULTS/$name.out"; echo $status > "$RESULTS/$name.status"

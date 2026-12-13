@@ -3,6 +3,17 @@
 $config = require_once (__DIR__ . '/config.php');
 require_once 'Parsedown.php';
 
+// Whatever goes wrong unexpectedly (the database staying locked, say) is logged, and the visitor gets the error page
+// rather than PHP's own output. The log names where it happened, without the arguments, which can hold passwords.
+set_exception_handler(function ($e) use ($config) {
+    $via = implode(' < ', array_map(fn($frame) => $frame['function'] . '()', array_slice($e->getTrace(), 0, 10)));
+    error_log('Uncaught ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . ($via ? " via $via" : ''));
+    if (headers_sent())
+        exit;
+    header('Content-Type: text/html; charset=UTF-8'); // Some pages had said JSON
+    render(500, '500', $GLOBALS['data'] ?? ['baseurl' => $config['baseurl'], 'html_title' => $config['websiteTitle'], 'h1' => $config['websiteTitle']]);
+});
+
 // https://www.php.net/manual/en/session.security.ini.php
 ini_set('session.cookie_lifetime', 0);
 ini_set('session.use_cookies', 1);
