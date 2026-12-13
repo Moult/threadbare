@@ -47,7 +47,7 @@ if (empty($_SESSION['csrf']) || !is_array($_SESSION['csrf'])) {
     $_SESSION['csrf'] = [];
 }
 
-header("Content-Security-Policy: default-src 'self'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://www.youtube.com; style-src 'self' https://hcaptcha.com https://*.hcaptcha.com; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com; img-src * data: blob:; media-src 'self' " . $config['cspUrls'] . ';');
+header("Content-Security-Policy: default-src 'self'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://www.youtube.com; style-src 'self' https://hcaptcha.com https://*.hcaptcha.com; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com; img-src * data: blob:; media-src 'self' " . $config['cspUrls'] . "; base-uri 'none'; form-action 'self' https://duckduckgo.com; frame-ancestors 'none';"); // The search form redirects to DuckDuckGo
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 $hsts = $config['hsts'] ?? 'max-age=31536000';
