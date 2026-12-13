@@ -8,7 +8,8 @@ login newbie longenough
 check "unverified account cannot log in" "$(status newbie post)" 303
 code=$(lastmail verify)
 check "verification link emailed" "$([ -n "$code" ] && echo yes)" yes
-check "verification link works" "$(C "$B/verify/$code" | grep -c 'now verified')" 1
+t=$(csrf new verify/$code)
+check "verification link works" "$(C -b "$(J new)" -c "$(J new)" --data-urlencode csrf=$t "$B/verify/$code" | grep -c 'now verified')" 1
 login newbie longenough
 check "verified account can log in" "$(status newbie post)" 200
 check "header greets the user" "$(page newbie '' | grep -c 'newbie</a>')" 1

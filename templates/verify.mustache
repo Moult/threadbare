@@ -1,12 +1,21 @@
 <script src='https://www.hCaptcha.com/1/api.js' async defer></script>
 <h2>Verify account</h2>
 {{#code}}
+{{#is_pending}}
+<form action="{{baseurl}}verify/{{code}}" method="post">
+    <input type="hidden" name="csrf" value="{{csrf}}" />
+    <p>Verify the account <strong>{{pending_username}}</strong>?</p>
+    <input type="submit" value="Verify Account" />
+</form>
+{{/is_pending}}
+{{^is_pending}}
 {{#is_success}}
 <p>Your account is now verified. You can now <a href="{{baseurl}}login">login</a>.</p>
 {{/is_success}}
 {{^is_success}}
 <p>The verification code is incorrect, expired, or already used.</p>
 {{/is_success}}
+{{/is_pending}}
 {{/code}}
 {{^code}}
 {{#is_sent}}

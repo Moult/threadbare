@@ -714,23 +714,30 @@ function updateThread($db, $id)
     $query->execute();
 }
 
-function verifyUser($db, $code)
+// The account a verification code is for, or FALSE if the code doesn't work
+function getVerifyingUser($db, $code)
 {
-    $query = $db->prepare('SELECT user_id FROM verifications WHERE code = :code AND purpose = :purpose AND ts_created > :since LIMIT 1');
+    $query = $db->prepare('SELECT users.id, users.username FROM verifications JOIN users ON users.id = verifications.user_id
+        WHERE code = :code AND purpose = :purpose AND verifications.ts_created > :since LIMIT 1');
     $query->bindValue(':code', $code);
     $query->bindValue(':purpose', 'verify');
     $query->bindValue(':since', time() - 86400);
     $query->execute();
-    $userId = $query->fetchColumn(0);
-    if (!$userId)
+    return $query->fetch();
+}
+
+function verifyUser($db, $code)
+{
+    $row = getVerifyingUser($db, $code);
+    if (!$row)
         return FALSE;
 
     $query = $db->prepare('DELETE FROM verifications WHERE user_id = :user_id');
-    $query->bindValue(':user_id', $userId);
+    $query->bindValue(':user_id', $row['id']);
     $query->execute();
 
     $query = $db->prepare('UPDATE users SET is_verified = 1 WHERE id = :id LIMIT 1');
-    $query->bindValue(':id', $userId);
+    $query->bindValue(':id', $row['id']);
     $query->execute();
     return TRUE;
 }
@@ -1569,7 +1576,7 @@ class ForumMarkdown extends Parsedown
 }
 
 // A form needs a session to remember its CSRF token. These are the pages with a form that someone not logged in can reach.
-const FORM_PAGES = '/^(login|reset|reset\/[A-Za-z0-9]{1,100}|verify|email\/[A-Za-z0-9]{1,100})$/';
+const FORM_PAGES = '/^(login|reset|reset\/[A-Za-z0-9]{1,100}|verify|verify\/[A-Za-z0-9]{1,100}|email\/[A-Za-z0-9]{1,100})$/';
 if (session_status() !== PHP_SESSION_ACTIVE && $method === 'GET' && preg_match(FORM_PAGES, $uri))
     startSession($config, $data);
 
@@ -1701,6 +1708,14 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['is_sent'] = TRUE;
     render(200, 'verify', $data);
 } else if ($method === 'GET' && preg_match('/^verify\/([A-Za-z0-9]{1,100})$/', $uri, $queryString)) {
+    // Following the link only asks: mail scanners open links, so the account is verified when the button is pressed
+    $pending = getVerifyingUser($db, $queryString[1]);
+    $data['code'] = $queryString[1];
+    $data['is_pending'] = (bool) $pending;
+    $data['pending_username'] = $pending ? $pending['username'] : '';
+    render(200, 'verify', $data);
+} else if ($method === 'POST' && preg_match('/^verify\/([A-Za-z0-9]{1,100})$/', $uri, $queryString)) {
+    checkCsrf($data);
     $data['code'] = $queryString[1];
     $data['is_success'] = verifyUser($db, $queryString[1]);
     render(200, 'verify', $data);
