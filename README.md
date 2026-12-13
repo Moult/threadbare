@@ -76,6 +76,14 @@ Nginx:
 server {
     listen       80;
     server_name  example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen       443 ssl;
+    server_name  example.com;
+    ssl_certificate      /path/to/fullchain.pem;
+    ssl_certificate_key  /path/to/privkey.pem;
     root         /path/to/threadbare/www;
     index index.html index.htm index.php;
 
@@ -90,9 +98,22 @@ server {
         include fastcgi.conf;
     }
 
-    location ~ ^/files/([a-zA-Z0-9/_-]+\.(jpg|jpeg|png|gif|pdf|txt|zip|ifc|webm|ogg|mp4))$ {
+    # Uploads, of the kinds that can be uploaded. nginx serves them, so they get none of the headers the forum sends:
+    # these stop a browser guessing a file's type, and stop a file running scripts as if it were a page of the forum.
+    location ~ ^/files/([a-zA-Z0-9/_-]+\.(jpg|png))$ {
         alias /path/to/threadbare/uploads/$1;
         add_header Cache-Control "public, max-age=604800";
+        add_header X-Content-Type-Options "nosniff";
+        add_header Content-Security-Policy "sandbox";
+    }
+
+    # Anything that isn't an image is downloaded rather than opened
+    location ~ ^/files/([a-zA-Z0-9/_-]+\.(pdf|txt|zip|ifc))$ {
+        alias /path/to/threadbare/uploads/$1;
+        add_header Cache-Control "public, max-age=604800";
+        add_header X-Content-Type-Options "nosniff";
+        add_header Content-Security-Policy "sandbox";
+        add_header Content-Disposition "attachment";
     }
 }
 ```
