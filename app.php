@@ -608,7 +608,8 @@ function requestEmailChange($db, $id, $email)
     return $code;
 }
 
-function confirmEmail($db, $code)
+// The account and new address a confirmation code is for, or FALSE if the code doesn't work
+function getPendingEmail($db, $code)
 {
     $query = $db->prepare('SELECT id, pending_email FROM users WHERE pending_email_code = :code AND pending_email_ts > :since LIMIT 1');
     $query->bindValue(':code', $code);
@@ -616,6 +617,14 @@ function confirmEmail($db, $code)
     $query->execute();
     $row = $query->fetch();
     if (!$row || isEmailTaken($db, $row['pending_email'], $row['id']))
+        return FALSE;
+    return $row;
+}
+
+function confirmEmail($db, $code)
+{
+    $row = getPendingEmail($db, $code);
+    if (!$row)
         return FALSE;
 
     $query = $db->prepare('UPDATE users SET email = pending_email, pending_email = NULL, pending_email_code = NULL, pending_email_ts = NULL WHERE id = :id LIMIT 1');
@@ -1546,7 +1555,7 @@ class ForumMarkdown extends Parsedown
 }
 
 // A form needs a session to remember its CSRF token. These are the pages with a form that someone not logged in can reach.
-const FORM_PAGES = '/^(login|reset|reset\/[A-Za-z0-9]{1,100}|verify)$/';
+const FORM_PAGES = '/^(login|reset|reset\/[A-Za-z0-9]{1,100}|verify|email\/[A-Za-z0-9]{1,100})$/';
 if (session_status() !== PHP_SESSION_ACTIVE && $method === 'GET' && preg_match(FORM_PAGES, $uri))
     startSession($config, $data);
 
@@ -1682,6 +1691,14 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['is_success'] = verifyUser($db, $queryString[1]);
     render(200, 'verify', $data);
 } else if ($method === 'GET' && preg_match('/^email\/([A-Za-z0-9]{1,100})$/', $uri, $queryString)) {
+    // Following the link only asks: mail scanners open links, so the address changes when the button is pressed
+    $pending = getPendingEmail($db, $queryString[1]);
+    $data['code'] = $queryString[1];
+    $data['is_pending'] = (bool) $pending;
+    $data['pending_email'] = $pending ? $pending['pending_email'] : '';
+    render(200, 'email', $data);
+} else if ($method === 'POST' && preg_match('/^email\/([A-Za-z0-9]{1,100})$/', $uri, $queryString)) {
+    checkCsrf($data);
     $data['is_success'] = confirmEmail($db, $queryString[1]);
     render(200, 'email', $data);
 } else if ($method === 'GET' && preg_match('/^profile\/([0-9]{1,100})$/', $uri, $queryString)) {

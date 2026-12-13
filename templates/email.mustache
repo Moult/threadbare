@@ -1,7 +1,16 @@
 <h2>Confirm email</h2>
+{{#is_pending}}
+<form action="{{baseurl}}email/{{code}}" method="post">
+    <input type="hidden" name="csrf" value="{{csrf}}" />
+    <p>Use <strong>{{pending_email}}</strong> as your account's email address?</p>
+    <input type="submit" value="Confirm Email" />
+</form>
+{{/is_pending}}
+{{^is_pending}}
 {{#is_success}}
 <p>Your email address has been updated.</p>
 {{/is_success}}
 {{^is_success}}
 <p>The confirmation code is incorrect, already used, or the address is now in use by another account.</p>
 {{/is_success}}
+{{/is_pending}}
