@@ -135,12 +135,14 @@ function startSession($config, $data)
     $_SESSION['csrf'] = [];
 }
 
-function checkRateLimit($config, $data, $key = 'login', $limit = 3, $window = 300)
+// Counts attempts by the visitor's address, or by $who when given: an account or an email address, which someone
+// with many addresses could otherwise keep trying
+function checkRateLimit($config, $data, $key = 'login', $limit = 3, $window = 300, $who = NULL)
 {
     if (isset($_SESSION['username']) && in_array($_SESSION['username'], $config['adminUsernames']))
         return;
     $now = time();
-    $rateKey = 'ratelimit_' . md5($config['salt'] . clientKey($config) . $key);
+    $rateKey = 'ratelimit_' . md5($config['salt'] . ($who ?? clientKey($config)) . $key);
     $record = apcu_fetch($rateKey);
     if (!$record) {
         $record = ['attempts' => 1, 'time' => $now];
@@ -1593,6 +1595,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
 } else if ($method === 'POST' && $uri === 'login') {
     checkCsrf($data);
     checkRateLimit($config, $data, 'login', 5, 300);
+    checkRateLimit($config, $data, 'login-account', 10, 900, strtolower($_POST['username'] ?? '')); // From any address
     $user = validateLogin($db);
     if ($user !== FALSE) {
         login($db, $user);
@@ -1630,6 +1633,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     checkRateLimit($config, $data, 'reset', 3, 300);
     if (checkCaptcha($config) === FALSE)
         render(403, '403', $data);
+    checkRateLimit($config, $data, 'reset-address', 3, 3600, strtolower(trim($_POST['email'] ?? ''))); // From any address
     $user = getUserByEmail($db, empty($_POST['email']) ? '' : $_POST['email']);
     if ($user) {
         $code = generateVerification($db, $user['id'], 'reset');
@@ -1664,6 +1668,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     checkRateLimit($config, $data, 'verify', 3, 300);
     if (checkCaptcha($config) === FALSE)
         render(403, '403', $data);
+    checkRateLimit($config, $data, 'verify-address', 3, 3600, strtolower(trim($_POST['email'] ?? ''))); // From any address
     $user = getUserByEmail($db, empty($_POST['email']) ? '' : $_POST['email']);
     if ($user) {
         $code = generateVerification($db, $user['id'], 'verify');
