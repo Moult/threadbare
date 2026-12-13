@@ -994,12 +994,12 @@ function getThreads($db, $page = 1, $perPage = 20, $tag = NULL)
         LEFT JOIN thread_reads AS r ON r.thread_id = t.id AND r.user_id = :user_id
         WHERE EXISTS (SELECT 1 FROM posts WHERE thread_id = t.id AND is_approved = 1)'; // A held new thread has no approved posts
     if ($tag !== NULL) {
-        $sql .= " AND ',' || t.tags || ',' LIKE :tag"; // Whole tags only: intro must not match introduction
+        $sql .= " AND ',' || t.tags || ',' LIKE :tag ESCAPE '\\'"; // Whole tags only: intro must not match introduction
     }
     $sql .= ' ORDER BY t.ts_updated DESC LIMIT :limit OFFSET :offset';
     $query = $db->prepare($sql);
     if ($tag !== NULL) {
-        $query->bindValue(':tag', '%,' . $tag . ',%', PDO::PARAM_STR);
+        $query->bindValue(':tag', '%,' . str_replace('_', '\_', $tag) . ',%', PDO::PARAM_STR); // _ is a LIKE wildcard
     }
     $query->bindValue(':limit', $perPage, PDO::PARAM_INT);
     $query->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);
@@ -1034,8 +1034,8 @@ function getTotalThreads($db, $tag = NULL)
     $approved = 'EXISTS (SELECT 1 FROM posts WHERE thread_id = threads.id AND is_approved = 1)';
     if ($tag === NULL)
         return (int) $db->query("SELECT COUNT(*) FROM threads WHERE $approved")->fetchColumn();
-    $query = $db->prepare("SELECT COUNT(*) FROM threads WHERE ',' || tags || ',' LIKE :tag AND $approved");
-    $query->bindValue(':tag', '%,' . $tag . ',%', PDO::PARAM_STR);
+    $query = $db->prepare("SELECT COUNT(*) FROM threads WHERE ',' || tags || ',' LIKE :tag ESCAPE '\\' AND $approved");
+    $query->bindValue(':tag', '%,' . str_replace('_', '\_', $tag) . ',%', PDO::PARAM_STR); // _ is a LIKE wildcard
     $query->execute();
     return (int) $query->fetchColumn();
 }
@@ -1595,7 +1595,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
 } else if ($method === 'GET' && $uri === 'tags') {
     $data['tags'] = $config['tags'];
     render(200, 'tags', $data);
-} else if ($method === 'GET' && preg_match('/^tag\/([A-Za-z0-9]{1,50})\/?(p[0-9]{1,3})?$/', $uri, $queryString)) {
+} else if ($method === 'GET' && preg_match('/^tag\/([A-Za-z0-9_-]{1,50})\/?(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['tag'] = $queryString[1];
     if (!in_array($data['tag'], $config['tags']))
         render(404, '404', $data);
