@@ -1811,13 +1811,17 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
         checkRateLimit($config, $data, 'post-success', 5, 300);
-        $threadId = addThread($db);
-        if (isApproved($config, $db)) {
-            addPost($db, $threadId, TRUE);
+        $isApproved = isApproved($config, $db);
+        // A thread and its first post are made together, so a failure can't leave a thread with no posts
+        $threadId = transaction($db, function () use ($db, $isApproved) {
+            $threadId = addThread($db);
+            addPost($db, $threadId, $isApproved);
+            return $threadId;
+        });
+        if ($isApproved) {
             sendNotificationEmails($config, $db, $threadId, $_SESSION['user_id'], $_SESSION['username'], $_POST['content']);
             invalidateCache(['index']);
         } else {
-            addPost($db, $threadId, FALSE);
             sendApprovalRequestEmail($config, $db);
         }
         redirect($baseurl . 'thread/' . $threadId);
