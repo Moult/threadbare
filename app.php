@@ -1,7 +1,7 @@
 <?php
 
 $config = require_once (__DIR__ . '/config.php');
-require_once 'Parsedown.php';
+require_once (__DIR__ . '/Parsedown.php');
 
 // Whatever goes wrong unexpectedly (the database staying locked, say) is logged, and the visitor gets the error page
 // rather than PHP's own output. The log names where it happened, without the arguments, which can hold passwords.
@@ -63,7 +63,11 @@ $db = new \PDO('sqlite:' . __DIR__ . '/data/threadbare.db'); // In a directory o
 // WAL lets pages be read while something is written, and a request waits at most 5s for a write lock rather than 60s
 $db->exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
 $method = $_SERVER['REQUEST_METHOD'];
-$uri = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '', '/'); // Route on the path only, so ?utm_source= etc. don't 404
+$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? ''; // Route on the path only, so ?utm_source= etc. don't 404
+$basePath = rtrim(parse_url($baseurl, PHP_URL_PATH) ?? '', '/'); // '/forum' when the forum is at example.com/forum/
+if ($basePath !== '' && ($uri === $basePath || str_starts_with($uri, $basePath . '/')))
+    $uri = substr($uri, strlen($basePath));
+$uri = trim($uri, '/');
 $data = ['baseurl' => $baseurl, 'csrf' => $_SESSION['csrf'], 'captcha' => $config['hCaptchaSiteKey'], 'html_title' => $config['websiteTitle'], 'h1' => $config['websiteTitle'], 'blurb' => $config['blurb']];
 if (isset($_SESSION['username'])) {
     $data['is_logged_in'] = TRUE;
@@ -1493,9 +1497,9 @@ function render_template($template, $data) {
 function render($code, $template, $data, $cacheKey = NULL)
 {
     http_response_code($code);
-    $html = render_template(file_get_contents('templates/header.mustache', true), $data);
-    $html .= render_template(file_get_contents('templates/' . $template . '.mustache', true), $data);
-    $html .= render_template(file_get_contents('templates/footer.mustache', true), $data);
+    $html = render_template(file_get_contents(__DIR__ . '/templates/header.mustache'), $data);
+    $html .= render_template(file_get_contents(__DIR__ . '/templates/' . $template . '.mustache'), $data);
+    $html .= render_template(file_get_contents(__DIR__ . '/templates/footer.mustache'), $data);
     echo $html;
     if ($cacheKey && empty($_SESSION['user_id']))
         saveCache($cacheKey, $html);
