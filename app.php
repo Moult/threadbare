@@ -215,7 +215,7 @@ function checkCaptcha($config)
 function validateLogin($db)
 {
     if (isset($_POST['username']) && isset($_POST['password']) && strlen($_POST['username']) <= 50) {
-        $query = $db->prepare('SELECT id, username, password FROM users WHERE (username = :username OR email = :email) AND is_verified = 1');
+        $query = $db->prepare('SELECT id, username, password FROM users WHERE (username = :username OR LOWER(email) = LOWER(:email)) AND is_verified = 1');
         $query->bindParam(':username', $_POST['username']);
         $query->bindParam(':email', $_POST['username']);
         $query->execute();
@@ -315,7 +315,8 @@ function validateRegistration($config, $db)
     }
     if (isset($_POST['username']) && isset($_POST['email'])) {
         // Usernames differing only in case would look alike and share @mentions
-        $query = $db->prepare('SELECT COUNT(id) FROM users WHERE LOWER(username) = LOWER(:username) OR email = :email');
+        // Nor can two accounts have addresses differing only in case
+        $query = $db->prepare('SELECT COUNT(id) FROM users WHERE LOWER(username) = LOWER(:username) OR LOWER(email) = LOWER(:email)');
         $query->bindParam(':username', $_POST['username']);
         $query->bindParam(':email', $_POST['email']);
         $query->execute();
@@ -397,7 +398,7 @@ function addUser($db)
 function getUserByEmail($db, $email)
 {
     $email = substr(trim($email), 0, 50);
-    $query = $db->prepare('SELECT id, email FROM users WHERE email = :email');
+    $query = $db->prepare('SELECT id, email FROM users WHERE LOWER(email) = LOWER(:email)');
     $query->bindValue(':email', $email);
     $query->execute();
     return $query->fetch();
@@ -573,7 +574,7 @@ function checkVerificationCode($config, $db, $code, $purpose)
 
 function isEmailTaken($db, $email, $userId)
 {
-    $query = $db->prepare('SELECT COUNT(id) FROM users WHERE email = :email AND id != :id');
+    $query = $db->prepare('SELECT COUNT(id) FROM users WHERE LOWER(email) = LOWER(:email) AND id != :id');
     $query->bindValue(':email', $email);
     $query->bindValue(':id', $userId);
     $query->execute();
