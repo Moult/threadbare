@@ -54,7 +54,7 @@ $hsts = $config['hsts'] ?? 'max-age=31536000';
 if ($hsts !== '' && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
     header('Strict-Transport-Security: ' . $hsts);
 }
-header('Referrer-Policy: no-referrer-when-downgrade');
+header('Referrer-Policy: strict-origin-when-cross-origin'); // Other sites learn the forum's address, not which page
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 
 $baseurl = $config['baseurl'];
