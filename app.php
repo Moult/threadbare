@@ -443,7 +443,10 @@ function sendEmail($config, $to, $subject, $content)
         ];
         curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
         $response = curl_exec($ch);
-        return (curl_getinfo($ch, CURLINFO_HTTP_CODE) === 202);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($status !== 202) // Nobody is told when a notification isn't sent, so the log is the only place to see it
+            error_log('SendGrid did not send an email (HTTP ' . $status . '): ' . (curl_error($ch) ?: substr((string) $response, 0, 300)));
+        return ($status === 202);
     } catch (Exception $e) {
         return FALSE;
     }
