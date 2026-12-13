@@ -1530,12 +1530,9 @@ class ForumMarkdown extends Parsedown
                     'element' => [
                         'name' => 'video',
                         'attributes' => ['width' => '100%', 'controls' => true],
-                        'handler' => 'element',
-                        'text' => [
+                        'element' => [ // Parsedown escapes the attributes
                             'name' => 'source',
-                            'attributes' => [
-                                'src' => htmlspecialchars($element['element']['attributes']['href']), 'type' => $mimetype
-                            ]
+                            'attributes' => ['src' => $element['element']['attributes']['href'], 'type' => $mimetype],
                         ],
                     ],
                 ];
