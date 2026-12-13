@@ -120,6 +120,16 @@ server {
 }
 ```
 
+## Backups
+
+Back up the database, `uploads/` and `config.php`. Don't copy the database file while the forum is running: it is in WAL mode, where recent changes are in `threadbare.db-wal`, and a copy taken mid-write can be corrupt. Let SQLite make the copy instead:
+
+```
+$ sqlite3 threadbare.db ".backup '/path/to/backups/threadbare-$(date +%F).db'"
+```
+
+`VACUUM INTO '/path/to/backup.db'` does the same and compacts the copy. Either can run while the forum is in use. To restore, stop PHP, delete `threadbare.db-wal` and `threadbare.db-shm`, and put the backup in place of `threadbare.db`.
+
 ## Tests
 
 ```
