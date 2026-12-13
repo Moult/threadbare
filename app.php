@@ -59,7 +59,7 @@ header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 
 $baseurl = $config['baseurl'];
 $perPage = 25;
-$db = new \PDO('sqlite:' . __DIR__ . '/threadbare.db');
+$db = new \PDO('sqlite:' . __DIR__ . '/data/threadbare.db'); // In a directory of its own, as PHP must be able to write to it
 // WAL lets pages be read while something is written, and a request waits at most 5s for a write lock rather than 60s
 $db->exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
 $method = $_SERVER['REQUEST_METHOD'];

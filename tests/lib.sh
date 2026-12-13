@@ -1,14 +1,14 @@
 # Helpers sourced by every test. run.sh sets WORK (a fresh temp dir) and PORT.
 TESTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(dirname "$TESTS")
-APP=$WORK/app; DB=$APP/threadbare.db; B=http://127.0.0.1:$PORT
+APP=$WORK/app; DB=$APP/data/threadbare.db; B=http://127.0.0.1:$PORT
 FAILS=0
 
 # Copy the forum into $APP, stub out email and hCaptcha, create the database with
 # users admin, alice, bob and mallory (password "pw-<name>-long"), and start the server.
 # alice, bob and mallory are trusted users, so posts skip the Akismet check.
 start() {
-    mkdir -p "$APP/uploads" "$WORK/sessions"
+    mkdir -p "$APP/uploads" "$APP/data" "$WORK/sessions"
     : > "$WORK/php-errors.log"   # PHP only creates it on the first error; tests grep it
     cp -rf "$ROOT"/app.php "$ROOT"/Parsedown.php "$ROOT"/db.sql "$ROOT"/templates "$ROOT"/www "$APP"/
     php "$TESTS/stub.php" "$APP/app.php" "$WORK/mail.log" || exit 1
