@@ -321,27 +321,51 @@ function validateRegistration($config, $db)
     return $errors;
 }
 
+// Runs $work as a single change to the database: if any of it fails, none of it is kept. One may run inside another.
+function transaction($db, $work)
+{
+    static $depth = 0;
+    if ($depth === 0)
+        $db->exec('BEGIN IMMEDIATE'); // Waits its turn to write now, as a transaction that reads first can't wait later
+    $depth++;
+    try {
+        $result = $work();
+    } catch (Throwable $e) {
+        if (--$depth === 0)
+            $db->exec('ROLLBACK');
+        throw $e;
+    }
+    if (--$depth === 0)
+        $db->exec('COMMIT');
+    return $result;
+}
+
 function deleteUser($db, $id)
 {
-    // Remove posts one by one so threads with other people's replies pass to them instead of cascading away
-    $query = $db->prepare('SELECT id, thread_id FROM posts WHERE user_id = :user_id');
-    $query->bindValue(':user_id', $id);
-    $query->execute();
-    foreach ($query->fetchAll() as $row) {
-        removePost($db, $row['id'], $row['thread_id']);
-    }
+    $paths = transaction($db, function () use ($db, $id) {
+        // Remove posts one by one so threads with other people's replies pass to them instead of cascading away
+        $query = $db->prepare('SELECT id, thread_id FROM posts WHERE user_id = :user_id');
+        $query->bindValue(':user_id', $id);
+        $query->execute();
+        foreach ($query->fetchAll() as $row) {
+            removePost($db, $row['id'], $row['thread_id']);
+        }
 
-    // Remove the user's uploaded files; their rows go with the user
-    $query = $db->prepare('SELECT path FROM uploads WHERE user_id = :user_id');
-    $query->bindValue(':user_id', $id);
-    $query->execute();
-    foreach ($query->fetchAll(PDO::FETCH_COLUMN, 0) as $path) {
+        $query = $db->prepare('SELECT path FROM uploads WHERE user_id = :user_id');
+        $query->bindValue(':user_id', $id);
+        $query->execute();
+        $paths = $query->fetchAll(PDO::FETCH_COLUMN, 0);
+
+        $query = $db->prepare('DELETE FROM users WHERE id = :id LIMIT 1');
+        $query->bindValue(':id', $id);
+        $query->execute();
+        return $paths;
+    });
+
+    // Remove the user's uploaded files, once it's certain the user is gone; their rows went with the user
+    foreach ($paths as $path) {
         @unlink(__DIR__ . '/uploads/' . $path);
     }
-
-    $query = $db->prepare('DELETE FROM users WHERE id = :id LIMIT 1');
-    $query->bindValue(':id', $id);
-    $query->execute();
 }
 
 // Sign-ups nobody verified within a week are removed, so they don't hold a username or an email address for good.
@@ -625,40 +649,42 @@ function updatePost($db, $id)
 
 function movePost($db, $id, $threadId)
 {
-    $oldThreadId = getThreadId($db, $id);
-    $query = $db->prepare('SELECT id FROM threads WHERE id = :thread_id LIMIT 1');
-    $query->bindValue(':thread_id', $threadId);
-    $query->execute();
-    if (!$query->fetchColumn(0)) {
-        $_POST['title'] = 'New Thread';
-        $threadId = addThread($db);
-    }
+    transaction($db, function () use ($db, $id, $threadId) {
+        $oldThreadId = getThreadId($db, $id);
+        $query = $db->prepare('SELECT id FROM threads WHERE id = :thread_id LIMIT 1');
+        $query->bindValue(':thread_id', $threadId);
+        $query->execute();
+        if (!$query->fetchColumn(0)) {
+            $_POST['title'] = 'New Thread';
+            $threadId = addThread($db);
+        }
 
-    $query = $db->prepare('UPDATE posts SET thread_id = :thread_id WHERE id = :id LIMIT 1');
-    $query->bindValue(':id', $id);
-    $query->bindValue(':thread_id', $threadId);
-    $query->execute();
+        $query = $db->prepare('UPDATE posts SET thread_id = :thread_id WHERE id = :id LIMIT 1');
+        $query->bindValue(':id', $id);
+        $query->bindValue(':thread_id', $threadId);
+        $query->execute();
 
-    // The thread goes to the first approved poster: a held post's author mustn't get it
-    $query = $db->prepare('
-        SELECT
-            (SELECT user_id FROM posts WHERE thread_id = :thread_id ORDER BY is_approved DESC, id ASC LIMIT 1) AS first_user_id,
-            (SELECT user_id FROM posts WHERE thread_id = :thread_id AND is_approved = 1 ORDER BY id DESC LIMIT 1) AS last_user_id
-    ');
-    $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
-    $query->execute();
-    $row = $query->fetch(PDO::FETCH_ASSOC);
+        // The thread goes to the first approved poster: a held post's author mustn't get it
+        $query = $db->prepare('
+            SELECT
+                (SELECT user_id FROM posts WHERE thread_id = :thread_id ORDER BY is_approved DESC, id ASC LIMIT 1) AS first_user_id,
+                (SELECT user_id FROM posts WHERE thread_id = :thread_id AND is_approved = 1 ORDER BY id DESC LIMIT 1) AS last_user_id
+        ');
+        $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC);
 
-    $query = $db->prepare('UPDATE threads SET user_id = :user_id, last_user_id = :last_user_id WHERE id = :thread_id LIMIT 1');
-    $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
-    $query->bindValue(':user_id', $row['first_user_id'], PDO::PARAM_INT);
-    $query->bindValue(':last_user_id', $row['last_user_id'], PDO::PARAM_INT);
-    $query->execute();
+        $query = $db->prepare('UPDATE threads SET user_id = :user_id, last_user_id = :last_user_id WHERE id = :thread_id LIMIT 1');
+        $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
+        $query->bindValue(':user_id', $row['first_user_id'], PDO::PARAM_INT);
+        $query->bindValue(':last_user_id', $row['last_user_id'], PDO::PARAM_INT);
+        $query->execute();
 
-    // Don't leave the old thread behind with no posts
-    $query = $db->prepare('DELETE FROM threads WHERE id = :id AND NOT EXISTS (SELECT 1 FROM posts WHERE thread_id = :id)');
-    $query->bindValue(':id', $oldThreadId);
-    $query->execute();
+        // Don't leave the old thread behind with no posts
+        $query = $db->prepare('DELETE FROM threads WHERE id = :id AND NOT EXISTS (SELECT 1 FROM posts WHERE thread_id = :id)');
+        $query->bindValue(':id', $oldThreadId);
+        $query->execute();
+    });
 }
 
 function updateThread($db, $id)
@@ -800,27 +826,30 @@ function approveUser($config, $db, $userId)
     if (!$username)
         return;
 
-    $query = $db->prepare('SELECT thread_id, content FROM posts WHERE user_id = :user_id AND is_approved = 0 ORDER BY id ASC');
-    $query->bindValue(':user_id', $userId);
-    $query->execute();
-    $posts = $query->fetchAll(PDO::FETCH_ASSOC);
-
-    $query = $db->prepare('UPDATE users SET is_approved = 1 WHERE id = :id LIMIT 1');
-    $query->bindValue(':id', $userId);
-    $query->execute();
-    $query = $db->prepare('UPDATE posts SET is_approved = 1 WHERE user_id = :user_id AND is_approved = 0');
-    $query->bindValue(':user_id', $userId);
-    $query->execute();
-
-    foreach (array_unique(array_column($posts, 'thread_id')) as $threadId) {
-        $query = $db->prepare('UPDATE threads SET ts_updated = :ts_updated,
-            last_user_id = (SELECT user_id FROM posts WHERE thread_id = :thread_id AND is_approved = 1 ORDER BY id DESC LIMIT 1)
-            WHERE id = :thread_id');
-        $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
-        $query->bindValue(':ts_updated', time());
+    $posts = transaction($db, function () use ($db, $userId) {
+        $query = $db->prepare('SELECT thread_id, content FROM posts WHERE user_id = :user_id AND is_approved = 0 ORDER BY id ASC');
+        $query->bindValue(':user_id', $userId);
         $query->execute();
-    }
-    foreach ($posts as $post) {
+        $posts = $query->fetchAll(PDO::FETCH_ASSOC);
+
+        $query = $db->prepare('UPDATE users SET is_approved = 1 WHERE id = :id LIMIT 1');
+        $query->bindValue(':id', $userId);
+        $query->execute();
+        $query = $db->prepare('UPDATE posts SET is_approved = 1 WHERE user_id = :user_id AND is_approved = 0');
+        $query->bindValue(':user_id', $userId);
+        $query->execute();
+
+        foreach (array_unique(array_column($posts, 'thread_id')) as $threadId) {
+            $query = $db->prepare('UPDATE threads SET ts_updated = :ts_updated,
+                last_user_id = (SELECT user_id FROM posts WHERE thread_id = :thread_id AND is_approved = 1 ORDER BY id DESC LIMIT 1)
+                WHERE id = :thread_id');
+            $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
+            $query->bindValue(':ts_updated', time());
+            $query->execute();
+        }
+        return $posts;
+    });
+    foreach ($posts as $post) { // Emails go out once the posts are certain to be published
         sendNotificationEmails($config, $db, $post['thread_id'], $userId, $username, $post['content']);
     }
 }
@@ -1211,31 +1240,33 @@ function deletePost($config, $db, $id)
 // Delete a post, then hand its thread to the first remaining poster, or delete the thread if it is now empty
 function removePost($db, $id, $threadId)
 {
-    $query = $db->prepare('DELETE FROM posts WHERE id = :id LIMIT 1');
-    $query->bindValue(':id', $id);
-    $query->execute();
+    transaction($db, function () use ($db, $id, $threadId) {
+        $query = $db->prepare('DELETE FROM posts WHERE id = :id LIMIT 1');
+        $query->bindValue(':id', $id);
+        $query->execute();
 
-    // The thread goes to the first approved poster: a held post's author mustn't get it
-    $query = $db->prepare('
-        SELECT
-            (SELECT user_id FROM posts WHERE thread_id = :thread_id ORDER BY is_approved DESC, id ASC LIMIT 1) AS first_user_id,
-            (SELECT user_id FROM posts WHERE thread_id = :thread_id AND is_approved = 1 ORDER BY id DESC LIMIT 1) AS last_user_id
-    ');
-    $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
-    $query->execute();
-    $row = $query->fetch(PDO::FETCH_ASSOC);
-
-    if ($row['first_user_id']) { // Kept even if only held posts remain, as those may yet be approved
-        $query = $db->prepare('UPDATE threads SET user_id = :user_id, last_user_id = :last_user_id WHERE id = :thread_id LIMIT 1');
+        // The thread goes to the first approved poster: a held post's author mustn't get it
+        $query = $db->prepare('
+            SELECT
+                (SELECT user_id FROM posts WHERE thread_id = :thread_id ORDER BY is_approved DESC, id ASC LIMIT 1) AS first_user_id,
+                (SELECT user_id FROM posts WHERE thread_id = :thread_id AND is_approved = 1 ORDER BY id DESC LIMIT 1) AS last_user_id
+        ');
         $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
-        $query->bindValue(':user_id', $row['first_user_id'], PDO::PARAM_INT);
-        $query->bindValue(':last_user_id', $row['last_user_id'], PDO::PARAM_INT);
         $query->execute();
-    } else {
-        $query = $db->prepare('DELETE FROM threads WHERE id = :id LIMIT 1');
-        $query->bindValue(':id', $threadId);
-        $query->execute();
-    }
+        $row = $query->fetch(PDO::FETCH_ASSOC);
+
+        if ($row['first_user_id']) { // Kept even if only held posts remain, as those may yet be approved
+            $query = $db->prepare('UPDATE threads SET user_id = :user_id, last_user_id = :last_user_id WHERE id = :thread_id LIMIT 1');
+            $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
+            $query->bindValue(':user_id', $row['first_user_id'], PDO::PARAM_INT);
+            $query->bindValue(':last_user_id', $row['last_user_id'], PDO::PARAM_INT);
+            $query->execute();
+        } else {
+            $query = $db->prepare('DELETE FROM threads WHERE id = :id LIMIT 1');
+            $query->bindValue(':id', $threadId);
+            $query->execute();
+        }
+    });
 }
 
 function deleteThread($config, $db, $id)
