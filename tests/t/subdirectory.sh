@@ -14,6 +14,6 @@ check "posting redirects to the thread under the subdirectory" "$(unlimit; t=$(c
 check "the thread is there" "$(page guest thread/1 | grep -c "<title>Hello</title>")" 1
 check "its links stay under the subdirectory" "$(page guest thread/1 | grep -o 'href="[^"]*"' | grep -c "href=\"$SITE/[^f]")" 0
 check "mention lookups answer there" "$(page alice mention/1/@ali)" '["alice"]'
-check "post.js asks the forum, not the top of the site" "$(grep -c 'location.origin\|fetch(`/\|fetch("/' "$APP/www/post.js")" 0
-check "and finds the forum from its own address" "$(grep -c 'new URL(".", document.currentScript.src)' "$APP/www/post.js")" 1
+check "site.js asks the forum, not the top of the site" "$(grep -c 'location.origin\|fetch(`/\|fetch("/' "$APP/www/site.js")" 0
+check "and finds the forum from its own address" "$(grep -c 'new URL(".", document.currentScript.src)' "$APP/www/site.js")" 1
 finish

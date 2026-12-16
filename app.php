@@ -1902,7 +1902,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     validateThread($config, $baseurl, $data['errors']);
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
-        $_SESSION['draft_done'] = 'post'; // The browser's saved draft of it can go: see post.js
+        $_SESSION['draft_done'] = 'post'; // The browser's saved draft of it can go: see site.js
         if ($duplicate = findDuplicatePost($db, NULL, $_POST['title'])) // Sent twice: show the thread already made
             redirect($baseurl . 'thread/' . $duplicate['thread_id']);
         checkRateLimit($config, $data, 'post-success', 5, 300);
@@ -1961,7 +1961,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['errors'] = [];
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
-        $_SESSION['draft_done'] = 'thread/' . $threadId; // The browser's saved draft of it can go: see post.js
+        $_SESSION['draft_done'] = 'thread/' . $threadId; // The browser's saved draft of it can go: see site.js
         if ($duplicate = findDuplicatePost($db, $threadId)) { // Sent twice: show the reply already made
             $totalPages = ceil(getTotalPosts($config, $db, $threadId) / $perPage);
             redirect($baseurl . 'thread/' . $threadId . '/p' . $totalPages . '#' . $duplicate['id']);

@@ -38,4 +38,5 @@ check "after ten seconds the same form counts again" "$(q 'SELECT COUNT(*) FROM 
 
 check "every page loads the script that switches a sent form's buttons off" "$(C $B/ | grep -c 'src="[^"]*site.js" defer')" 1
 check "which is served" "$(status bob site.js)" 200
+check "and is the only script of the forum's own on a page" "$(page bob thread/1 | grep -o 'src="[^"]*\.js"' | grep -v -c 'site.js\|marked.min.js\|purify.min.js')" 0
 finish
