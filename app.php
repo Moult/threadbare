@@ -1624,6 +1624,39 @@ const FORM_PAGES = '/^(login|reset|reset\/[A-Za-z0-9]{1,100}|verify|verify\/[A-Z
 if (session_status() !== PHP_SESSION_ACTIVE && $method === 'GET' && preg_match(FORM_PAGES, $uri))
     startSession($config, $data);
 
+// A form sent twice in a row, by the button being pressed again before the answer arrived, is acted on once: the
+// second is given the answer the first got. Otherwise the second can undo the first (a reaction), fail where the first
+// worked (a captcha or a code can be used once, so the person is shown an error for something that succeeded), or do it
+// all again. PHP holds the session while a request runs, so the second waits for the first to finish. Only the exact
+// same form matches, CSRF token included, and every page shown has a new token, so nobody else can ask for the answer
+// and a form filled in again is not mistaken for a repeat. Uploads are left out: their content isn't in $_POST.
+if (isset($_SESSION['last_post']) && $_SESSION['last_post']['time'] < time() - 10)
+    unset($_SESSION['last_post']);
+if ($method === 'POST' && $uri !== 'upload' && session_status() === PHP_SESSION_ACTIVE && is_string($_POST['csrf'] ?? NULL)) {
+    $sent = hash('sha256', $uri . "\n" . serialize($_POST));
+    $last = $_SESSION['last_post'] ?? NULL;
+    if ($last && hash_equals($last['sent'], $sent)) {
+        http_response_code($last['code']);
+        if ($last['location'] !== NULL)
+            header('Location: ' . $last['location']);
+        echo $last['body'];
+        exit;
+    }
+    ob_start();
+    register_shutdown_function(function () use ($sent) {
+        $body = (string) ob_get_contents();
+        $code = http_response_code();
+        if (session_status() !== PHP_SESSION_ACTIVE || $code >= 500 || strlen($body) > 200000) // Logged out, failed, or too big to keep
+            return;
+        $location = NULL;
+        foreach (headers_list() as $header) {
+            if (stripos($header, 'Location:') === 0)
+                $location = trim(substr($header, 9));
+        }
+        $_SESSION['last_post'] = ['sent' => $sent, 'time' => time(), 'code' => $code, 'location' => $location, 'body' => $body];
+    });
+}
+
 if (session_status() === PHP_SESSION_ACTIVE) // No session, no forms, so no token
     generateCsrf($data);
 checkSessionToken($baseurl, $db);
@@ -1869,7 +1902,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     validateThread($config, $baseurl, $data['errors']);
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
-        $_SESSION['draft_done'] = 'post'; // The browser's saved draft of it can go: see post.js
+        $_SESSION['draft_done'] = 'post'; // The browser's saved draft of it can go: see site.js
         if ($duplicate = findDuplicatePost($db, NULL, $_POST['title'])) // Sent twice: show the thread already made
             redirect($baseurl . 'thread/' . $duplicate['thread_id']);
         checkRateLimit($config, $data, 'post-success', 5, 300);
@@ -1928,7 +1961,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['errors'] = [];
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
-        $_SESSION['draft_done'] = 'thread/' . $threadId; // The browser's saved draft of it can go: see post.js
+        $_SESSION['draft_done'] = 'thread/' . $threadId; // The browser's saved draft of it can go: see site.js
         if ($duplicate = findDuplicatePost($db, $threadId)) { // Sent twice: show the reply already made
             $totalPages = ceil(getTotalPosts($config, $db, $threadId) / $perPage);
             redirect($baseurl . 'thread/' . $threadId . '/p' . $totalPages . '#' . $duplicate['id']);

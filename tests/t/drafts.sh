@@ -1,4 +1,4 @@
-# A refused reply comes back filled in, and the pages carry what the browser's drafts (post.js) go by
+# A refused reply comes back filled in, and the pages carry what the browser's drafts (site.js) go by
 source "$(dirname "$0")/../lib.sh"; start alice bob
 P alice post 'title=Hello' 'content=first' >/dev/null
 long="start of a long reply $(printf 'x%.0s' $(seq 5000))"

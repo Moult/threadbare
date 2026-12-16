@@ -5,7 +5,7 @@ sed -i "s/'adminUsernames'/'clientIpHeader' => 'X-Forwarded-For', 'adminUsername
 t=$(csrf g login)
 # post N PATH field=value...: POST as a visitor from address 192.0.2.N, printing the status
 post() { local n=$1 path=$2; shift 2; local a=(); for kv in "$@"; do a+=(--data-urlencode "$kv"); done
-    C -b "$(J g)" -c "$(J g)" -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 192.0.2.$n" --data-urlencode "csrf=$t" "${a[@]}" "$B/$path"; }
+    C -b "$(J g)" -c "$(J g)" -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 192.0.2.$n" --data-urlencode "csrf=$t" --data-urlencode "attempt=$n" "${a[@]}" "$B/$path"; }
 
 for i in $(seq 10); do last=$(post $i login username=alice password=wrong-password); done
 check "ten wrong logins for an account, each from a new address" "$last" 400

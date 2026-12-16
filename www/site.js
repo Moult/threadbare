@@ -1,8 +1,40 @@
+// The forum's one script, loaded on every page.
+
 // Where the forum is, which needn't be the top of the site: this script is served from there
 const baseurl = new URL(".", document.currentScript.src).href;
 
+// Once a form is sent its buttons are switched off, so it isn't sent again by a second press while
+// the answer is on its way. They come back if the page is returned to with the back button.
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  // A moment later: by then the form's contents (the pressed button among them) have been taken, and a script that
+  // handles the form itself has said so
+  setTimeout(() => {
+    if (event.defaultPrevented) return;
+    form.querySelectorAll('button, input[type="submit"]').forEach((button) => {
+      if (!button.disabled) {
+        button.disabled = true;
+        button.dataset.sent = "1";
+      }
+    });
+  }, 0);
+});
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll("[data-sent]").forEach((button) => {
+    button.disabled = false;
+    delete button.dataset.sent;
+  });
+});
+
 document.addEventListener("DOMContentLoaded", () => {
+    // The list of threads: anywhere on a thread's row opens it
+    document.querySelectorAll("ol.threads li.thread").forEach((li) => {
+      li.addEventListener("click", () => { window.location.href = li.querySelector("a").href; });
+    });
+
+    // The rest is for the forms that write a post: a reply, or a new thread
     const textarea = document.getElementById("content");
+    if (!textarea) return;
 
     // Live preview
     const preview = document.createElement("div");
@@ -17,14 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
       preview.innerHTML = cleanHTML;
     };
 
-    // A post can take a moment to be accepted, so the button is switched off once pressed rather than left to be
-    // pressed again. It comes back if the page is returned to with the back button.
     const form = textarea.form;
-    if (form) {
-      const buttons = form.querySelectorAll('input[type="submit"]');
-      form.addEventListener("submit", () => buttons.forEach((button) => { button.disabled = true; }));
-      window.addEventListener("pageshow", () => buttons.forEach((button) => { button.disabled = false; }));
-    }
 
     // Drafts. What is typed is kept in this browser as it is typed, one draft for each thread's reply and one for a
     // new thread, and put back when the page is opened again: after closing the tab, going back, a crash, or being
