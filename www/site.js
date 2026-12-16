@@ -134,7 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = ".jpg,.jpeg,.png,.pdf,.txt,.zip,.ifc";
+      input.accept = ".jpg,.jpeg,.png,.gif,.pdf,.txt,.zip,.ifc";
       input.style.display = "none";
 
       input.addEventListener("change", () => {
