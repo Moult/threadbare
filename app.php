@@ -38,6 +38,8 @@ ini_set('session.gc_divisor', 1000);
 $sessionId = $_COOKIE[session_name()] ?? NULL;
 if (is_string($sessionId) && preg_match('/^[A-Za-z0-9,-]{1,128}$/', $sessionId) && is_file($config['sessionSavePath'] . '/sess_' . $sessionId)) {
     session_start();
+    if (!empty($_SESSION['remember']) && $_SESSION['remember'] < time() - 86400)
+        keepSessionCookie(); // Once a day, so someone who keeps visiting stays signed in
 } else {
     $_SESSION = [];
     header('Cache-Control: no-store, no-cache, must-revalidate'); // As session_start() sends
@@ -234,9 +236,28 @@ function validateLogin($db)
     return FALSE;
 }
 
+// "Keep me signed in". The session cookie otherwise has no expiry, so the browser drops it when it closes. This sends
+// it again with one: 30 days, which is how long the server keeps a session that isn't used (session.gc_maxlifetime).
+function keepSessionCookie()
+{
+    $params = session_get_cookie_params();
+    setcookie(session_name(), session_id(), [
+        'expires' => time() + 30 * 86400,
+        'path' => $params['path'],
+        'domain' => $params['domain'],
+        'secure' => $params['secure'],
+        'httponly' => $params['httponly'],
+        'samesite' => $params['samesite'],
+    ]);
+    $_SESSION['remember'] = time(); // When the cookie was last sent
+}
+
 function login($db, $user)
 {
     session_regenerate_id(TRUE);
+    unset($_SESSION['remember']);
+    if (!empty($_POST['remember']))
+        keepSessionCookie();
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['token'] = getSessionToken($db);
