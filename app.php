@@ -1869,6 +1869,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     validateThread($config, $baseurl, $data['errors']);
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
+        $_SESSION['draft_done'] = 'post'; // The browser's saved draft of it can go: see post.js
         if ($duplicate = findDuplicatePost($db, NULL, $_POST['title'])) // Sent twice: show the thread already made
             redirect($baseurl . 'thread/' . $duplicate['thread_id']);
         checkRateLimit($config, $data, 'post-success', 5, 300);
@@ -1909,6 +1910,8 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['pages'] = getPaginationPages($page, $totalPages);
     if ($data['is_logged_in']) {
         markThreadAsRead($db, $threadId);
+        $data['draft_done'] = $_SESSION['draft_done'] ?? ''; // A post was just accepted: said once, to the page after it
+        unset($_SESSION['draft_done']);
     }
     $data['id'] = $threadId;
     $data['html_title'] = $data['title'];
@@ -1925,6 +1928,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['errors'] = [];
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
+        $_SESSION['draft_done'] = 'thread/' . $threadId; // The browser's saved draft of it can go: see post.js
         if ($duplicate = findDuplicatePost($db, $threadId)) { // Sent twice: show the reply already made
             $totalPages = ceil(getTotalPosts($config, $db, $threadId) / $perPage);
             redirect($baseurl . 'thread/' . $threadId . '/p' . $totalPages . '#' . $duplicate['id']);
@@ -1942,6 +1946,7 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
         redirect($baseurl . 'thread/' . $threadId . '/p' . $totalPages . '#' . $postId);
     }
     $data['has_errors'] = TRUE;
+    $data['reply_content'] = is_string($_POST['content'] ?? NULL) ? $_POST['content'] : ''; // Not lost for being refused
     getThread($config, $db, $threadId, $page, $perPage, $data);
     $data['id'] = $threadId;
     $totalPages = ceil(getTotalPosts($config, $db, $threadId) / $perPage);

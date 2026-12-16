@@ -26,6 +26,71 @@ document.addEventListener("DOMContentLoaded", () => {
       window.addEventListener("pageshow", () => buttons.forEach((button) => { button.disabled = false; }));
     }
 
+    // Drafts. What is typed is kept in this browser as it is typed, one draft for each thread's reply and one for a
+    // new thread, and put back when the page is opened again: after closing the tab, going back, a crash, or being
+    // sent to log in. The server says when a post was accepted (data-draft-done) and its draft is then forgotten.
+    // A draft is kept under the account's number, so someone else logging in on this browser isn't shown it.
+    let drafts = null;
+    try { drafts = window.localStorage; drafts.getItem("threadbare-draft"); } catch (error) { drafts = null; }
+    if (form && form.dataset.draft && drafts) {
+      const prefix = "threadbare-draft:";
+      const mine = `${prefix}${form.dataset.draftUser}:`;
+      const key = mine + form.dataset.draft;
+      const title = form.elements.title;
+      const forget = (wanted) => {
+        for (let i = drafts.length - 1; i >= 0; i--) {
+          const name = drafts.key(i);
+          if (name && name.startsWith(prefix) && wanted(name)) drafts.removeItem(name);
+        }
+      };
+      const save = () => {
+        try {
+          const draft = { content: textarea.value, title: title ? title.value : "", saved: Date.now() };
+          if (draft.content.trim() === "" && draft.title.trim() === "") drafts.removeItem(key);
+          else drafts.setItem(key, JSON.stringify(draft));
+        } catch (error) {} // Storage full or switched off: carry on without drafts
+      };
+      try {
+        if (form.dataset.draftDone) drafts.removeItem(mine + form.dataset.draftDone);
+        forget((name) => { // Drafts not touched for 30 days
+          try { return Date.now() - JSON.parse(drafts.getItem(name)).saved > 30 * 86400 * 1000; } catch (error) { return true; }
+        });
+        const draft = JSON.parse(drafts.getItem(key) || "null");
+        // Only into an empty form: after a refused post the server has already put the text back
+        if (draft && textarea.value === "" && (!title || title.value === "")) {
+          textarea.value = draft.content || "";
+          if (title) title.value = draft.title || "";
+          updatePreview();
+          const note = document.createElement("p");
+          note.className = "draft-note";
+          note.textContent = "Your unsent draft was restored. ";
+          const discard = document.createElement("a");
+          discard.href = "#";
+          discard.textContent = "Discard it";
+          discard.addEventListener("click", (e) => {
+            e.preventDefault();
+            textarea.value = "";
+            if (title) title.value = "";
+            drafts.removeItem(key);
+            updatePreview();
+            note.remove();
+          });
+          note.appendChild(discard);
+          textarea.parentNode.insertBefore(note, textarea);
+        }
+      } catch (error) {}
+      const saveSoon = debounce(save, 500);
+      textarea.addEventListener("input", saveSoon);
+      if (title) title.addEventListener("input", saveSoon);
+      window.addEventListener("pagehide", save);
+      // Logging out from this page forgets this account's drafts on this browser
+      const logout = document.querySelector("form.logout");
+      if (logout) logout.addEventListener("submit", () => {
+        window.removeEventListener("pagehide", save);
+        try { forget((name) => name.startsWith(mine)); } catch (error) {}
+      });
+    }
+
     // Debounced update on input
     textarea.addEventListener("input", debounce(updatePreview, 200));
 
