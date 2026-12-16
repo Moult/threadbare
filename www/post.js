@@ -17,6 +17,15 @@ document.addEventListener("DOMContentLoaded", () => {
       preview.innerHTML = cleanHTML;
     };
 
+    // A post can take a moment to be accepted, so the button is switched off once pressed rather than left to be
+    // pressed again. It comes back if the page is returned to with the back button.
+    const form = textarea.form;
+    if (form) {
+      const buttons = form.querySelectorAll('input[type="submit"]');
+      form.addEventListener("submit", () => buttons.forEach((button) => { button.disabled = true; }));
+      window.addEventListener("pageshow", () => buttons.forEach((button) => { button.disabled = false; }));
+    }
+
     // Debounced update on input
     textarea.addEventListener("input", debounce(updatePreview, 200));
 

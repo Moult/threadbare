@@ -808,6 +808,29 @@ function addPost($db, $threadId, $isApproved)
     return $postId;
 }
 
+// A form sent twice, by a second press of the button while the first is still being answered, would post twice and email
+// everyone twice. So the same words from the same person in the same thread within five minutes are the post already
+// made. With a $title it looks for a thread they started with that title and those words instead.
+function findDuplicatePost($db, $threadId, $title = NULL)
+{
+    $sql = 'SELECT p.id, p.thread_id FROM posts AS p';
+    if ($title !== NULL)
+        $sql .= ' JOIN threads AS t ON t.id = p.thread_id AND t.user_id = p.user_id AND t.title = :title';
+    $sql .= ' WHERE p.user_id = :user_id AND p.ts_created > :since AND p.content = :content';
+    if ($title === NULL)
+        $sql .= ' AND p.thread_id = :thread_id';
+    $query = $db->prepare($sql . ' ORDER BY p.id DESC LIMIT 1');
+    $query->bindValue(':user_id', $_SESSION['user_id']);
+    $query->bindValue(':since', time() - 300, PDO::PARAM_INT);
+    $query->bindValue(':content', $_POST['content']);
+    if ($title !== NULL)
+        $query->bindValue(':title', $title);
+    else
+        $query->bindValue(':thread_id', $threadId, PDO::PARAM_INT);
+    $query->execute();
+    return $query->fetch(PDO::FETCH_ASSOC);
+}
+
 // Admins, trusted users and users an admin has approved post straight away; everyone else's posts are held
 function isApproved($config, $db)
 {
@@ -1825,6 +1848,8 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     validateThread($config, $baseurl, $data['errors']);
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
+        if ($duplicate = findDuplicatePost($db, NULL, $_POST['title'])) // Sent twice: show the thread already made
+            redirect($baseurl . 'thread/' . $duplicate['thread_id']);
         checkRateLimit($config, $data, 'post-success', 5, 300);
         $isApproved = isApproved($config, $db);
         // A thread and its first post are made together, so a failure can't leave a thread with no posts
@@ -1879,6 +1904,10 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['errors'] = [];
     validatePost($config, $baseurl, $data['errors']);
     if (count($data['errors']) === 0) {
+        if ($duplicate = findDuplicatePost($db, $threadId)) { // Sent twice: show the reply already made
+            $totalPages = ceil(getTotalPosts($config, $db, $threadId) / $perPage);
+            redirect($baseurl . 'thread/' . $threadId . '/p' . $totalPages . '#' . $duplicate['id']);
+        }
         checkRateLimit($config, $data, 'post-success', 5, 300);
         if (isApproved($config, $db)) {
             $postId = addPost($db, $threadId, TRUE);
