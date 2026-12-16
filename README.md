@@ -102,7 +102,7 @@ server {
 
     # Uploads, of the kinds that can be uploaded. nginx serves them, so they get none of the headers the forum sends:
     # these stop a browser guessing a file's type, and stop a file running scripts as if it were a page of the forum.
-    location ~ ^/files/([a-zA-Z0-9/_-]+\.(jpg|png))$ {
+    location ~ ^/files/([a-zA-Z0-9/_-]+\.(jpg|png|gif))$ {
         alias /path/to/threadbare/uploads/$1;
         add_header Cache-Control "public, max-age=604800";
         add_header X-Content-Type-Options "nosniff";

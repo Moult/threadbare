@@ -1367,6 +1367,7 @@ function handleUpload($config, $db, $data)
     $allowedTypes = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
+        'image/gif' => 'gif',
         'application/pdf' => 'pdf',
         'text/plain' => 'txt',  // including .ifc
         'application/zip' => 'zip',
