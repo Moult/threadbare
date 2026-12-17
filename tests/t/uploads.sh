@@ -31,6 +31,12 @@ done
 cp "$WORK/a.txt" "$WORK/text.blend"; cp "$WORK/a.txt" "$WORK/text.docx"
 check "text named .blend is stored as the text it is" "$(kind text.blend)" txt
 check "text named .docx is stored as the text it is" "$(kind text.docx)" txt
+printf '#!/usr/bin/env python3\nimport os\nprint(os.getcwd())\n' > "$WORK/script.txt"; cp "$WORK/script.txt" "$WORK/script.py"
+printf '{"a": [1, 2, 3], "b": "c"}\n' > "$WORK/data.txt"
+check "a script saved as .txt is stored as text" "$(kind script.txt)" txt
+check "and so is JSON saved as .txt" "$(kind data.txt)" txt
+cp "$WORK/x.html" "$WORK/page.txt"
+check "a web page saved as .txt is stored as text, which is how it is served" "$(kind page.txt)" txt
 cp "$WORK/x.html" "$WORK/page.svg"; printf '<?xml version="1.0"?><html><script>1</script></html>' > "$WORK/xml.svg"
 check "a web page named .svg is refused" "$(kind page.svg)" refused
 check "XML that isn't an SVG is refused" "$(kind xml.svg)" refused
