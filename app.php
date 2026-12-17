@@ -1417,6 +1417,8 @@ function handleUpload($config, $db, $data)
         $ext = 'ifc';
     } elseif (isset($allowedTypes[$mime])) {
         $ext = $allowedTypes[$mime];
+    } elseif ($originalExt === 'txt' && (str_starts_with($mime, 'text/') || $mime === 'application/json')) {
+        $ext = 'txt'; // A script, CSV, JSON or patch saved as .txt is recognised as what it holds, but is still text
     } else {
         render(403, '403', $data);
     }
