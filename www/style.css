@@ -69,7 +69,16 @@ nav ul li {
 nav .logout {
     display: inline;
 }
-nav .logout button {
+.mark-read {
+    margin-top: 20px;
+}
+.mark-read button {
+    padding: 0;
+}
+.mark-read button:hover {
+    color: #db2339;
+}
+nav .logout button, .mark-read button {
     font-size: inherit;
     background:none;
     border:none;
