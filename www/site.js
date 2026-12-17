@@ -138,55 +138,75 @@ document.addEventListener("DOMContentLoaded", () => {
       input.style.display = "none";
 
       input.addEventListener("change", () => {
-        const file = input.files[0];
-        if (!file) return;
-
-        const originalHTML = uploadLink.innerHTML;
-        uploadLink.innerHTML = `<span class="spinner"></span> Uploading...`;
-        uploadLink.style.pointerEvents = "none";
-        uploadLink.style.opacity = "0.6";
-
-        const formData = new FormData();
-        formData.append("attachment", file);
-        formData.append("csrf", document.querySelector("input[name=csrf]").value);
-        formData.append("useJS", "true");
-
-        fetch(baseurl + "upload", {
-          method: "POST",
-          body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-          uploadLink.innerHTML = originalHTML;
-          uploadLink.style.pointerEvents = "auto";
-          uploadLink.style.opacity = "1";
-            console.log(data);
-            console.log(data.success);
-            console.log(data.url);
-
-          if (data.success && data.url && data.csrf) {
-            document.querySelectorAll('input[name="csrf"]').forEach(el => {
-              el.value = data.csrf;
-            });
-            insertAtCursor(textarea, data.url.match(/\.(jpe?g|png|gif)$/i) ? `![](${data.url})` : `[${file.name}](${data.url})`);
-          } else {
-            alert("Upload failed");
-              console.log(data);
-          }
-        })
-        .catch(err => {
-          uploadLink.innerHTML = originalHTML;
-          uploadLink.style.pointerEvents = "auto";
-          uploadLink.style.opacity = "1";
-        console.error(err);
-          alert("Upload system failed.");
-            console.log(err);
-        });
+        if (input.files[0]) uploadFile(input.files[0]);
       });
 
       document.body.appendChild(input);
       input.click();
       input.remove();
+    });
+
+    // Sends one file and puts its link where the cursor is. Resolves when it is done, whether or not it worked.
+    function uploadFile(file) {
+      const originalHTML = uploadLink.innerHTML;
+      uploadLink.innerHTML = `<span class="spinner"></span> Uploading...`;
+      uploadLink.style.pointerEvents = "none";
+      uploadLink.style.opacity = "0.6";
+      const done = () => {
+        uploadLink.innerHTML = originalHTML;
+        uploadLink.style.pointerEvents = "auto";
+        uploadLink.style.opacity = "1";
+      };
+
+      const formData = new FormData();
+      formData.append("attachment", file);
+      formData.append("csrf", document.querySelector("input[name=csrf]").value);
+      formData.append("useJS", "true");
+
+      return fetch(baseurl + "upload", {
+        method: "POST",
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        done();
+        if (data.success && data.url && data.csrf) {
+          document.querySelectorAll('input[name="csrf"]').forEach(el => {
+            el.value = data.csrf;
+          });
+          const link = data.url.match(/\.(jpe?g|png|gif|webp|bmp|ico|svg)$/i) ? `![](${data.url})` : `[${file.name}](${data.url})`;
+          // On a line of its own when it lands in the middle of text, so several files don't run together
+          const before = textarea.value.substring(0, textarea.selectionStart);
+          insertAtCursor(textarea, (before && !before.endsWith("\n") ? "\n" : "") + link + "\n");
+          textarea.dispatchEvent(new Event("input", { bubbles: true })); // the preview and the saved draft follow
+        } else {
+          alert(`Upload failed: ${file.name}`);
+        }
+      })
+      .catch(err => {
+        done();
+        console.error(err);
+        alert(`Upload failed: ${file.name}`);
+      });
+    }
+
+    uploadLink.insertAdjacentText("afterend", " or drag files onto the box below");
+
+    // Files dragged onto the box are uploaded as if picked with the link above. One at a time: each upload is
+    // answered with the token the next one must send.
+    const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+    textarea.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      textarea.classList.add("dropping");
+    });
+    textarea.addEventListener("dragleave", () => textarea.classList.remove("dropping"));
+    textarea.addEventListener("drop", (e) => {
+      textarea.classList.remove("dropping");
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      Array.from(e.dataTransfer.files).reduce((queue, file) => queue.then(() => uploadFile(file)), Promise.resolve());
     });
 
     function insertAtCursor(textarea, text) {
