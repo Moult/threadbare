@@ -1364,24 +1364,61 @@ function handleUpload($config, $db, $data)
         render(400, '400', $data);
     }
 
+    // What a file is comes from its content, not its name. These are the kinds that can be told from content alone.
     $allowedTypes = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
         'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        'image/bmp' => 'bmp',
+        'image/x-ms-bmp' => 'bmp',
+        'image/vnd.microsoft.icon' => 'ico',
+        'image/x-icon' => 'ico',
+        'image/svg+xml' => 'svg',
+        'video/mp4' => 'mp4',
         'application/pdf' => 'pdf',
         'text/plain' => 'txt',  // including .ifc
         'application/zip' => 'zip',
         'application/x-zip-compressed' => 'zip',
+        'application/x-rar' => 'rar',
+        'application/vnd.rar' => 'rar',
+        'application/x-7z-compressed' => '7z',
+        'application/gzip' => 'gz',
+        'application/x-gzip' => 'gz',
+        'application/x-blender' => 'blend',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.oasis.opendocument.text' => 'odt',
+        'application/vnd.oasis.opendocument.spreadsheet' => 'ods',
+        'application/vnd.oasis.opendocument.presentation' => 'odp',
+    ];
+    // Some kinds look like another from their content: a .docx is a zip, a saved-compressed .blend is a gzip, and an
+    // .svg without its XML heading is text. For these the name is believed, if the file starts the way such a file does.
+    $zip = ["PK\x03\x04"];
+    $namedTypes = [
+        'docx' => $zip, 'xlsx' => $zip, 'odt' => $zip, 'ods' => $zip, 'odp' => $zip,
+        'blend' => ['BLENDER', "\x1f\x8b", "\x28\xb5\x2f\xfd"], // as it is, gzipped, or zstd-compressed
+        'svg' => ['<svg', '<?xml', '<!--', '<!DOCTYPE svg'],
     ];
 
     $originalExt = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $mime = $finfo->file($file['tmp_name']);
+    $start = ltrim((string) file_get_contents($file['tmp_name'], FALSE, NULL, 0, 2048));
 
-    if ($originalExt === 'ifc' && ($mime === 'text/plain' || $mime === 'application/octet-stream')) {
+    $ext = NULL;
+    foreach ($namedTypes[$originalExt] ?? [] as $signature) {
+        if (str_starts_with($start, $signature) && ($originalExt !== 'svg' || stripos($start, '<svg') !== FALSE))
+            $ext = $originalExt;
+    }
+    if ($ext !== NULL) {
+        // Named for what it starts as
+    } elseif ($originalExt === 'ifc' && ($mime === 'text/plain' || $mime === 'application/octet-stream')) {
         $ext = 'ifc';
     } elseif (isset($allowedTypes[$mime])) {
         $ext = $allowedTypes[$mime];
+    } elseif ($originalExt === 'txt' && (str_starts_with($mime, 'text/') || $mime === 'application/json')) {
+        $ext = 'txt'; // A script, CSV, JSON or patch saved as .txt is recognised as what it holds, but is still text
     } else {
         render(403, '403', $data);
     }
