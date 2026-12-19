@@ -255,6 +255,10 @@ nav input {
 textarea {
     height: 150px;
 }
+textarea.dropping {
+    outline: 2px dashed #e14658;
+    outline-offset: -2px;
+}
 textarea:focus{
     border-color: #0366d6;
     outline: none;
