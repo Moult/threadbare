@@ -2193,6 +2193,17 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $query->execute();
     $data['is_on'] = (bool) $query->fetchColumn();
     render(200, 'notifications', $data);
+} else if ($method === 'POST' && $uri === 'read') {
+    if (!$data['is_logged_in'])
+        redirect($baseurl . 'login');
+    checkCsrf($data);
+    checkRateLimit($config, $data, 'read', 10, 60);
+    // Every thread is marked, not only those on the page: WHERE TRUE is how SQLite tells this ON CONFLICT from a join's ON
+    $query = $db->prepare('INSERT INTO thread_reads (user_id, thread_id, last_read_at)
+        SELECT :user_id, id, :now FROM threads WHERE TRUE
+        ON CONFLICT(user_id, thread_id) DO UPDATE SET last_read_at = :now');
+    $query->execute([':user_id' => $_SESSION['user_id'], ':now' => time()]);
+    redirect($baseurl);
 } else if ($method === 'GET' && str_starts_with($uri, 'search')) {
     redirect('https://duckduckgo.com/?q=' . urlencode('site:' . $baseurl . ' ' . trim($_GET['q'] ?? '')));
 } else {
