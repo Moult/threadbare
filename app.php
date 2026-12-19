@@ -1409,6 +1409,16 @@ function handleUpload($config, $db, $data)
     return $subdir . '/' . $filename;
 }
 
+// The first post the viewer can see that was made after they last opened the thread, if they have opened it and there is one
+function getFirstUnreadPost($config, PDO $db, int $threadId)
+{
+    $query = $db->prepare('SELECT MIN(p.id) FROM posts AS p
+        JOIN thread_reads AS r ON r.thread_id = p.thread_id AND r.user_id = :user_id
+        WHERE p.thread_id = :thread_id AND p.ts_created > r.last_read_at AND (p.is_approved = 1 OR p.user_id = :user_id OR :is_admin = 1)');
+    $query->execute([':thread_id' => $threadId, ':user_id' => $_SESSION['user_id'], ':is_admin' => isAdmin($config) ? 1 : 0]);
+    return $query->fetchColumn();
+}
+
 function markThreadAsRead(PDO $db, int $threadId): void
 {
     $now = time();
@@ -1928,6 +1938,13 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     render(400, 'post', $data);
 } else if ($method === 'GET' && preg_match('/^thread\/([0-9]{1,50})\/latest$/', $uri, $queryString)) {
     $threadId = (int) $queryString[1];
+    // This is the link in a notification email. One email goes to everyone following the thread, so the link can't
+    // say where each of them got to: someone signed in is taken to the first post made since they last read it.
+    if ($data['is_logged_in'] && ($postId = getFirstUnreadPost($config, $db, $threadId))) {
+        $query = $db->prepare('SELECT COUNT(*) FROM posts WHERE thread_id = :thread_id AND id <= :id AND (is_approved = 1 OR user_id = :user_id OR :is_admin = 1)');
+        $query->execute([':thread_id' => $threadId, ':id' => $postId, ':user_id' => $_SESSION['user_id'], ':is_admin' => isAdmin($config) ? 1 : 0]);
+        redirect($baseurl . 'thread/' . $threadId . '/p' . ceil($query->fetchColumn() / $perPage) . '#' . $postId);
+    }
     $totalPages = ceil(getTotalPosts($config, $db, $threadId) / $perPage);
     redirect($baseurl . 'thread/' . $threadId . '/p' . $totalPages);
 } else if ($method === 'GET' && preg_match('/^thread\/([0-9]{1,50})(\/(p[0-9]{1,3})?)?$/', $uri, $queryString)) {
