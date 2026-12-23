@@ -57,6 +57,29 @@ h2 {
     margin-top: 20px;
     margin-bottom: 20px;
 }
+table {
+  border-collapse: collapse; 
+  width: 100%; 
+  margin-bottom: 20px;
+}
+table th,
+table td {
+  padding: 4px;
+  text-align: left;
+  padding-top: 0px;
+  padding-bottom: 0px;
+  border: .1px solid hsl(0 0% 80% / 1);
+}
+table tr:nth-child(even) {
+  background-color: hsl(210deg 33% 98%); 
+}
+table tr:nth-child(odd) {
+  background-color: #ffffff; 
+}
+table th {
+  background-color: hsl(210deg 33% 95%); 
+  font-weight: bold;
+}
 nav {
     line-height: 30px;
     border-radius: 5px;
@@ -335,7 +358,6 @@ article blockquote {
     padding-bottom: 10px;
     background-color: #e7edf3;
     max-height: 500px;
-    overflow: scroll;
 }
 article h1, article h2, article h3 {
     font-weight: bold;
@@ -394,7 +416,6 @@ article .usertag {
     margin-top: 20px;
     margin-bottom: 20px;
     max-width: 100%;
-    max-height: 300px;
     box-shadow: rgba(149, 157, 165, 0.15) 0px 3px 6px 0px;
     border-radius: 5px;
     margin-left: auto;
