@@ -56,6 +56,8 @@ Your PHP needs:
 
 PHP needs to write to `data/` (SQLite keeps its `-wal` and `-shm` files beside the database), to `uploads/` and to the `sessionSavePath` directory. Everything else, the code and `config.php` included, can be read-only to it.
 
+The largest file that can be uploaded is `maxUploadMb` in `config.php`, but PHP and nginx have limits of their own that must be at least as large: `upload_max_filesize` and `post_max_size` in `php.ini` (2M and 8M by default) and `client_max_body_size` in nginx (1m by default). A file over any of them is refused.
+
 Set up database and configuration:
 
 ```

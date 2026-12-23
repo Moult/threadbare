@@ -358,6 +358,7 @@ article blockquote {
     padding-bottom: 10px;
     background-color: #e7edf3;
     max-height: 500px;
+    overflow: auto;
 }
 article h1, article h2, article h3 {
     font-weight: bold;
