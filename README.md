@@ -104,11 +104,19 @@ server {
 
     # Uploads, of the kinds that can be uploaded. nginx serves them, so they get none of the headers the forum sends:
     # these stop a browser guessing a file's type, and stop a file running scripts as if it were a page of the forum.
-    location ~ ^/files/([a-zA-Z0-9/_-]+\.(jpg|png|gif|webp|bmp|ico|svg|mp4))$ {
+    location ~ ^/files/([a-zA-Z0-9/_-]+\.(jpg|png|gif|webp|bmp|ico|svg))$ {
         alias /path/to/threadbare/uploads/$1;
         add_header Cache-Control "public, max-age=604800";
         add_header X-Content-Type-Options "nosniff";
         add_header Content-Security-Policy "sandbox";
+    }
+
+    # Chrome won't play a video sent with "sandbox", so a video gets a policy that lets it load itself and nothing else
+    location ~ ^/files/([a-zA-Z0-9/_-]+\.mp4)$ {
+        alias /path/to/threadbare/uploads/$1;
+        add_header Cache-Control "public, max-age=604800";
+        add_header X-Content-Type-Options "nosniff";
+        add_header Content-Security-Policy "default-src 'none'; media-src 'self'";
     }
 
     # Anything that isn't an image or a video is downloaded rather than opened
