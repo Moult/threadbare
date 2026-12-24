@@ -11,6 +11,7 @@ CREATE TABLE "users" (
 	"pending_email_code"	TEXT UNIQUE,
 	"pending_email_ts"	INTEGER,
 	"is_approved"	INTEGER NOT NULL DEFAULT 0,
+	"avatar"	TEXT,
 	PRIMARY KEY("id" AUTOINCREMENT)
 );
 

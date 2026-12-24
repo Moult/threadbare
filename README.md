@@ -28,7 +28,7 @@ Features:
  - Threads! Posts! Add, edit, delete.
  - Threads can be tagged. Browse threads by tag.
  - Kudos +1 or -1 on posts.
- - Coloured automatic avatar without images (unless you really want 25 extra HTTP requests to Gravatar on the homepage with leaked email hashes, eh?).
+ - Coloured automatic avatar, or a picture of your own. Pictures are cropped and shrunk to 64 pixels square when they're uploaded, so each is a few KB, and they're served from the forum itself (no Gravatar requests with leaked email hashes, eh?).
  - Decoupled UI. Have whatever theme you want I guess?
  - Mobile friendly.
  - File uploads.
@@ -53,6 +53,9 @@ Your PHP needs:
  - curl (for hCaptcha and SendGrid)
  - SQLite (for database)
  - apcu\_cache (for cache)
+ - gd, with WebP or PNG support (for profile pictures; without it everyone keeps their coloured initial)
+
+A database made before profile pictures needs their column: `sqlite3 data/threadbare.db < migrations/avatars.sql`.
 
 PHP needs to write to `data/` (SQLite keeps its `-wal` and `-shm` files beside the database), to `uploads/` and to the `sessionSavePath` directory. Everything else, the code and `config.php` included, can be read-only to it.
 

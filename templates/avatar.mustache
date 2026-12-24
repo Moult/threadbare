@@ -1,0 +1,28 @@
+<h2>Your picture</h2>
+{{#profile_avatar}}<p><span class="avatar avatar-large {{avatar}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="Your picture" width="64" height="64">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</span></p>{{/profile_avatar}}
+<p>Your picture is shown beside your posts. Without one, you have a coloured box with your initial.</p>
+{{#has_error}}
+<p><strong>Uh oh</strong>. That picture can't be used. It needs to be a JPEG, PNG, GIF or WebP, no bigger than 4096 by 4096 pixels.</p>
+{{/has_error}}
+{{#can_make_avatars}}
+{{#is_approved}}
+<p>Pictures are cropped to a square from the middle and made small.</p>
+<form action="{{baseurl}}profile/avatar" method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <input type="file" name="avatar" accept=".jpg,.jpeg,.png,.gif,.webp" required>
+    <input type="submit" value="Upload picture">
+</form>
+{{/is_approved}}
+{{^is_approved}}
+<p>You can add a picture once an admin has approved your first post.</p>
+{{/is_approved}}
+{{/can_make_avatars}}
+{{^can_make_avatars}}
+<p>This forum can't take pictures yet: PHP needs its GD extension.</p>
+{{/can_make_avatars}}
+{{#profile_has_avatar}}
+<form action="{{baseurl}}profile/avatar" method="post">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <input type="submit" name="remove" value="Remove picture">
+</form>
+{{/profile_has_avatar}}

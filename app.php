@@ -382,7 +382,7 @@ function deleteUser($db, $id)
             removePost($db, $row['id'], $row['thread_id']);
         }
 
-        $query = $db->prepare('SELECT path FROM uploads WHERE user_id = :user_id');
+        $query = $db->prepare('SELECT path FROM uploads WHERE user_id = :user_id UNION ALL SELECT avatar FROM users WHERE id = :user_id AND avatar IS NOT NULL');
         $query->bindValue(':user_id', $id);
         $query->execute();
         $paths = $query->fetchAll(PDO::FETCH_COLUMN, 0);
@@ -1000,7 +1000,7 @@ function getLatestPosts($db, $userId, $perPage = 20)
 {
     $results = [];
     $query = $db->prepare('
-        SELECT t.id, t.title, t.user_id, u.username, p.ts_updated
+        SELECT t.id, t.title, t.user_id, u.username, u.avatar, p.ts_updated
         FROM posts AS p
         LEFT JOIN threads AS t ON p.thread_id = t.id
         LEFT JOIN users AS u ON t.user_id = u.id
@@ -1017,17 +1017,15 @@ function getLatestPosts($db, $userId, $perPage = 20)
             'title' => $row['title'],
             'user_id' => $row['user_id'],
             'username' => $row['username'],
-            'avatar' => avatar($row['username']),
-            'initial' => strtoupper($row['username'][0]),
             'ts_updated' => timeAgo($row['ts_updated']),
-        ];
+        ] + avatarFields($row['username'], $row['avatar']);
     }
     return $results;
 }
 
 function getProfile($db, $id, &$data)
 {
-    $query = $db->prepare('SELECT username, email, bio FROM users WHERE id = :id');
+    $query = $db->prepare('SELECT username, email, bio, avatar FROM users WHERE id = :id');
     $query->bindValue(':id', $id);
     $query->execute();
     $row = $query->fetch();
@@ -1036,13 +1034,15 @@ function getProfile($db, $id, &$data)
     $data['profile_username'] = $row[0];
     $data['email'] = $row[1];
     $data['bio'] = $row[2] ?? '';
+    $data['profile_has_avatar'] = $row[3] !== NULL;
+    $data['profile_avatar'] = [avatarFields($row[0], $row[3])]; // A list of one, so the template shows it as it shows any other
 }
 
 function getThreads($db, $page = 1, $perPage = 20, $tag = NULL)
 {
     $results = [];
     // Threads are picked before their posts are counted, as counting first would count every post in the forum
-    $sql = 'SELECT t.id, t.title, r.last_read_at, t.user_id, u.username, t.last_user_id, lu.username AS last_username, u.email, t.ts_created, t.ts_updated, t.tags,
+    $sql = 'SELECT t.id, t.title, r.last_read_at, t.user_id, u.username, t.last_user_id, lu.username AS last_username, u.email, u.avatar, t.ts_created, t.ts_updated, t.tags,
             (SELECT COUNT(*) FROM posts WHERE thread_id = t.id AND is_approved = 1) AS total_posts
         FROM threads AS t
         LEFT JOIN users AS u ON t.user_id = u.id
@@ -1077,10 +1077,8 @@ function getThreads($db, $page = 1, $perPage = 20, $tag = NULL)
             'last_page' => ceil($row['total_posts'] / $perPage),
             'is_unread' => isset($_SESSION['username']) && (!$row['last_read_at'] || $row['last_read_at'] < $row['ts_updated']),
             'ts_updated' => timeAgo($row['ts_updated']),
-            'avatar' => avatar($row['username']),
-            'initial' => strtoupper($row['username'][0]),
             'tags' => implode(', ', explode(',', $row['tags'])),
-        ];
+        ] + avatarFields($row['username'], $row['avatar']);
     }
     return $results;
 }
@@ -1178,7 +1176,7 @@ function getThread($config, $db, $threadId, $page, $perPage, &$data)
     $data['posts'] = [];
 
     $query = $db->prepare('
-        SELECT p.id, p.content, p.html, p.thread_id, p.user_id, u.username, u.email, p.ts_created, p.ts_updated, p.is_approved,
+        SELECT p.id, p.content, p.html, p.thread_id, p.user_id, u.username, u.email, u.avatar, p.ts_created, p.ts_updated, p.is_approved,
             SUM(CASE WHEN v.value = -1 THEN 1 ELSE 0 END) AS flags,
             MAX(CASE WHEN v.user_id = :user_id THEN v.value ELSE NULL END) AS user_vote
         FROM posts AS p
@@ -1205,8 +1203,7 @@ function getThread($config, $db, $threadId, $page, $perPage, &$data)
         $row['flags'] = isAdmin($config) ? $row['flags'] : 0; // Flags are anonymous, and only admins see how many
         $row['ts_updated'] = $row['ts_updated'] > $row['ts_created'] + 5 ? date('j M Y', $row['ts_updated']) : '';
         $row['ts_created'] = date('j M Y', $row['ts_created']);
-        $row['avatar'] = avatar($row['username']);
-        $row['initial'] = strtoupper($row['username'][0]);
+        $row = avatarFields($row['username'], $row['avatar']) + $row; // Its avatar from now on is the colour, its picture avatar_file
         $row['content'] = $content;
         $row['can_edit'] = isset($_SESSION['user_id']) ? $row['user_id'] === $_SESSION['user_id'] || in_array($_SESSION['username'], $config['adminUsernames']) : FALSE;
         $data['posts'][] = $row;
@@ -1225,16 +1222,14 @@ function addReactions($db, &$posts)
     if (!$index)
         return;
     $query = $db->prepare('
-        SELECT v.post_id, u.id AS user_id, u.username FROM votes AS v JOIN users AS u ON v.user_id = u.id
+        SELECT v.post_id, u.id AS user_id, u.username, u.avatar FROM votes AS v JOIN users AS u ON v.user_id = u.id
         WHERE v.value = 1 AND v.post_id IN (' . implode(',', array_fill(0, count($index), '?')) . ') ORDER BY v.rowid');
     $query->execute(array_keys($index));
     while ($row = $query->fetch()) {
         $posts[$index[$row['post_id']]]['reactions'][] = [
             'user_id' => $row['user_id'],
             'username' => $row['username'],
-            'avatar' => avatar($row['username']),
-            'initial' => strtoupper($row['username'][0]),
-        ];
+        ] + avatarFields($row['username'], $row['avatar']);
     }
     foreach ($posts as $i => $post) {
         $posts[$i]['has_reactions'] = (bool) $post['reactions'];
@@ -1565,6 +1560,77 @@ function avatar(string $username): string
     return 'avatar-' . $colors[$index];
 }
 
+// What a template needs to show someone's avatar: their picture if they have one, otherwise a coloured initial.
+// avatar_file is always set, if only to '', so a list's item never shows the picture of the page it is on.
+function avatarFields(string $username, ?string $file): array
+{
+    return ['avatar' => avatar($username), 'initial' => strtoupper($username[0]), 'avatar_file' => $file ?? ''];
+}
+
+const AVATAR_SIZE = 64; // Pixels square: twice the largest an avatar is shown, so it's sharp on high-density screens
+const AVATAR_MAX_PIXELS = 4096 * 4096; // Decoding takes 4 bytes a pixel, so at most 64 MB; a 12 MP phone photo fits
+
+// Pictures are made small when they're uploaded, so an avatar costs a few KB however big the photo was
+function canMakeAvatars(): bool
+{
+    return function_exists('imagecreatefromstring') && (function_exists('imagewebp') || function_exists('imagepng'));
+}
+
+// Crops an uploaded picture to its centre square and shrinks it to AVATAR_SIZE, as a new file under uploads/avatars/.
+// Returns its path under uploads/, or NULL if it isn't a picture that can be used. Drawing it again also leaves
+// behind what the original carried, such as where a photo was taken. Each picture gets a new name: browsers keep
+// files for a week, so a picture that changed under the same name would go on showing the old one.
+function makeAvatar(int $userId, string $tmp): ?string
+{
+    $info = @getimagesize($tmp);
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP], TRUE))
+        return NULL;
+    if ($info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > AVATAR_MAX_PIXELS) // Checked before decoding it
+        return NULL;
+    $source = @imagecreatefromstring((string) file_get_contents($tmp));
+    if (!$source)
+        return NULL;
+    if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) { // Phones save photos sideways, saying which way is up
+        $angle = [3 => 180, 6 => 270, 8 => 90][(int) (@exif_read_data($tmp)['Orientation'] ?? 1)] ?? 0;
+        if ($angle)
+            $source = imagerotate($source, $angle, 0) ?: $source;
+    }
+    $width = imagesx($source);
+    $height = imagesy($source);
+    $side = min($width, $height);
+    $avatar = imagecreatetruecolor(AVATAR_SIZE, AVATAR_SIZE);
+    imagealphablending($avatar, FALSE); // Keeps transparency, which shows the coloured box behind it
+    imagesavealpha($avatar, TRUE);
+    imagefill($avatar, 0, 0, imagecolorallocatealpha($avatar, 0, 0, 0, 127));
+    imagecopyresampled($avatar, $source, 0, 0, intdiv($width - $side, 2), intdiv($height - $side, 2), AVATAR_SIZE, AVATAR_SIZE, $side, $side);
+
+    $ext = function_exists('imagewebp') ? 'webp' : 'png';
+    $path = 'avatars/' . $userId . '-' . bin2hex(random_bytes(8)) . '.' . $ext;
+    if (!is_dir(__DIR__ . '/uploads/avatars'))
+        mkdir(__DIR__ . '/uploads/avatars', 0755, TRUE);
+    $saved = $ext === 'webp' ? imagewebp($avatar, __DIR__ . '/uploads/' . $path, 85) : imagepng($avatar, __DIR__ . '/uploads/' . $path, 9);
+    if (!$saved)
+        throw new RuntimeException('Could not save an avatar to uploads/' . $path);
+    return $path;
+}
+
+// Gives a user a new picture, or none with NULL, and deletes the old one's file once the database no longer names it
+function setAvatar($db, int $userId, ?string $path): void
+{
+    [$old, $found] = transaction($db, function () use ($db, $userId, $path) {
+        $query = $db->prepare('SELECT avatar FROM users WHERE id = :id');
+        $query->execute([':id' => $userId]);
+        $old = $query->fetchColumn();
+        $query = $db->prepare('UPDATE users SET avatar = :avatar WHERE id = :id');
+        $query->execute([':avatar' => $path, ':id' => $userId]);
+        return [$old, $query->rowCount() > 0];
+    });
+    if ($old)
+        @unlink(__DIR__ . '/uploads/' . $old);
+    if (!$found && $path) // The user was deleted meanwhile
+        @unlink(__DIR__ . '/uploads/' . $path);
+}
+
 function render_template($template, $data) {
     $template = preg_replace_callback('/{{#(\w+)}}(.*?){{\/\1}}/s', function($m) use ($data) { // {{#var}}
         $value = $data[$m[1]] ?? null;
@@ -1680,7 +1746,7 @@ if (session_status() !== PHP_SESSION_ACTIVE && $method === 'GET' && preg_match(F
 // and a form filled in again is not mistaken for a repeat. Uploads are left out: their content isn't in $_POST.
 if (isset($_SESSION['last_post']) && $_SESSION['last_post']['time'] < time() - 10)
     unset($_SESSION['last_post']);
-if ($method === 'POST' && $uri !== 'upload' && session_status() === PHP_SESSION_ACTIVE && is_string($_POST['csrf'] ?? NULL)) {
+if ($method === 'POST' && $uri !== 'upload' && $uri !== 'profile/avatar' && session_status() === PHP_SESSION_ACTIVE && is_string($_POST['csrf'] ?? NULL)) {
     $sent = hash('sha256', $uri . "\n" . serialize($_POST));
     $last = $_SESSION['last_post'] ?? NULL;
     if ($last && hash_equals($last['sent'], $sent)) {
@@ -1862,6 +1928,9 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
     $data['bio'] = $Parsedown->text($data['bio']);
     $data['posts'] = getLatestPosts($db, $queryString[1], $perPage);
     $data['can_edit'] = isset($_SESSION['user_id']) ? (int) $queryString[1] === (int) $_SESSION['user_id'] || in_array($_SESSION['username'], $config['adminUsernames']) : FALSE;
+    $data['is_own_profile'] = isset($_SESSION['user_id']) && (int) $queryString[1] === (int) $_SESSION['user_id'];
+    $data['can_remove_avatar'] = $data['profile_has_avatar'] && !$data['is_own_profile'] && isAdmin($config);
+    $data['profile_id'] = (int) $queryString[1];
     render(200, 'profile', $data);
 } else if ($method === 'POST' && preg_match('/^profile\/delete\/([A-Za-z0-9_-]{1,100})$/', $uri, $queryString)) {
     if (!$data['is_logged_in'])
@@ -1931,6 +2000,44 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
         }
     }
     render(200, 'profileedit', $data);
+} else if ($method === 'GET' && $uri === 'profile/avatar') {
+    if (!$data['is_logged_in'])
+        redirect($baseurl . 'login');
+    getProfile($db, $_SESSION['user_id'], $data);
+    $data['can_make_avatars'] = canMakeAvatars();
+    $data['is_approved'] = isApproved($config, $db);
+    render(200, 'avatar', $data);
+} else if ($method === 'POST' && $uri === 'profile/avatar') {
+    if (!$data['is_logged_in'])
+        redirect($baseurl . 'login');
+    checkCsrf($data);
+    checkRateLimit($config, $data, 'avatar', 10, 300);
+    // Anyone can remove their own picture, and admins anyone's; a new one is only ever one's own
+    $userId = (int) $_SESSION['user_id'];
+    if (isset($_POST['remove']) && isset($_POST['user_id']) && isAdmin($config))
+        $userId = (int) $_POST['user_id'];
+    if (isset($_POST['remove'])) {
+        setAvatar($db, $userId, NULL);
+        invalidateAllCache(); // An avatar shows on any thread its owner posted or reacted in
+        redirect($baseurl . 'profile/' . $userId);
+    }
+    getProfile($db, $userId, $data);
+    $data['can_make_avatars'] = canMakeAvatars();
+    $data['is_approved'] = isApproved($config, $db);
+    // As with uploads, nothing from users awaiting approval: they'd show beside posts nobody has vetted
+    if (!$data['can_make_avatars'] || !$data['is_approved'])
+        render(403, 'avatar', $data);
+    $file = $_FILES['avatar'] ?? NULL;
+    $path = NULL;
+    if (is_array($file) && $file['error'] === UPLOAD_ERR_OK && $file['size'] <= $config['maxUploadMb'] * 1024 * 1024)
+        $path = makeAvatar($userId, $file['tmp_name']);
+    if ($path === NULL) {
+        $data['has_error'] = TRUE;
+        render(400, 'avatar', $data);
+    }
+    setAvatar($db, $userId, $path);
+    invalidateAllCache();
+    redirect($baseurl . 'profile/' . $userId);
 } else if ($method === 'POST' && $uri === 'logout') {
     checkCsrf($data);
     logout();
