@@ -43,7 +43,8 @@ check "XML that isn't an SVG is refused" "$(kind xml.svg)" refused
 cp "$WORK/a.7z" "$WORK/renamed.png"
 check "a file's name can't make it an image" "$(kind renamed.png)" 7z
 check "the upload form offers the new kinds" "$(page alice upload | grep -c 'accept="[^"]*\.mp4[^"]*\.blend[^"]*\.xlsx')" 1
-check "the README's nginx example shows images and video in the page" "$(grep -c 'location ~ ^/files/.*(jpg|png|gif|webp|bmp|ico|svg|mp4)' "$ROOT/README.md")" 1
+check "the README's nginx example shows images in the page" "$(grep -c 'location ~ ^/files/.*(jpg|png|gif|webp|bmp|ico|svg))' "$ROOT/README.md")" 1
+check "and video, without the sandbox Chrome won't play it in" "$(grep -A4 'location ~ ^/files/.*\\.mp4)' "$ROOT/README.md" | grep -c "Content-Security-Policy \"default-src 'none'; media-src 'self'\"")" 1
 check "and serves every other kind as a download" "$(grep -c 'location ~ ^/files/.*(pdf|txt|zip|ifc|rar|7z|gz|blend|docx|xlsx|odt|ods|odp)' "$ROOT/README.md")" 1
 check "guests cannot upload" "$(C -o /dev/null -w '%{http_code}' "$B/upload")" 303
 finish
