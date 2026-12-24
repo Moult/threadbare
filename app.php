@@ -1619,10 +1619,38 @@ class ForumMarkdown extends Parsedown
     protected function inlineLink($excerpt)
     {
         $element = parent::inlineLink($excerpt);
-        if ($element) {
-            $element['element']['attributes']['rel'] = 'nofollow';
-        }
+        if (!$element)
+            return $element;
+        // [clip.mp4](https://...) is a player too, as the upload button writes a video that way
+        if ($video = $this->videoPlayer($element))
+            return $video;
+        $element['element']['attributes']['rel'] = 'nofollow';
         return $element;
+    }
+
+    // A link to a video file, as a player in its place; NULL for any other link
+    private function videoPlayer($element)
+    {
+        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'video/ogg'];
+        $href = $element['element']['attributes']['href'];
+        $urlPath = strtolower((string) parse_url($href, PHP_URL_PATH)); // None in http://example.com
+        foreach ($mime as $ext => $mimetype) {
+            if (str_ends_with($urlPath, '.' . $ext)) {
+                return [
+                    'extent' => $element['extent'],
+                    'position' => $element['position'] ?? NULL,
+                    'element' => [
+                        'name' => 'video',
+                        'attributes' => ['width' => '100%', 'controls' => true],
+                        'element' => [ // Parsedown escapes the attributes
+                            'name' => 'source',
+                            'attributes' => ['src' => $href, 'type' => $mimetype],
+                        ],
+                    ],
+                ];
+            }
+        }
+        return NULL;
     }
 
     protected function inlineUrl($excerpt)
@@ -1644,24 +1672,8 @@ class ForumMarkdown extends Parsedown
                 ],
             ];
         }
-        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'video/ogg'];
-        $urlPath = strtolower((string) parse_url($element['element']['attributes']['href'], PHP_URL_PATH)); // None in http://example.com
-        foreach ($mime as $ext => $mimetype) {
-            if (str_ends_with($urlPath, $ext)) {
-                return [
-                    'extent' => $element['extent'],
-                    'position' => $element['position'],
-                    'element' => [
-                        'name' => 'video',
-                        'attributes' => ['width' => '100%', 'controls' => true],
-                        'element' => [ // Parsedown escapes the attributes
-                            'name' => 'source',
-                            'attributes' => ['src' => $element['element']['attributes']['href'], 'type' => $mimetype],
-                        ],
-                    ],
-                ];
-            }
-        }
+        if ($video = $this->videoPlayer($element))
+            return $video;
         $element['element']['attributes']['rel'] = 'nofollow';
         return $element;
     }
