@@ -175,28 +175,40 @@ nav .logout button:hover {
 .approvals form {
     display: inline;
 }
-.post:hover .vote-form {
+/* Words for a browser without styles, or one that reads the page aloud; with styles, a symbol stands in for them */
+.words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.post .vote {
+    display: none;
+}
+.post:hover .vote, .post:focus-within .vote {
     display: inline;
     float: right;
 }
-.post .vote-form {
-    display: none;
-}
-.post button[name="vote"] {
+.post .vote button {
     border: 0;
     border-radius: 5px;
     padding: 5px 10px 5px 10px;
     display: inline-block;
     background-color: #f3f6f9;
 }
-.post button[name="vote"][aria-pressed="true"] {
+.post .vote button[name="like"]::before { content: "\1F5A4"; }
+.post .vote button[name="flag"]::before { content: "\2691"; }
+.post .vote button[aria-pressed="true"] {
     background-color: #e7edf3;
 }
-.post button[name="vote"]:hover {
-    background-color: #e7edf3;
+.post .vote button:hover {
     background-color: #e14658;
     cursor: pointer;
 }
+.post .reactions::before { content: "\1F5A4"; }
+.post .reactions .avatar::before { content: attr(data-initial); }
 .post .reactions .avatar {
     float: none;
     width: 20px;
