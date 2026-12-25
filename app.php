@@ -927,10 +927,11 @@ function approveUser($config, $db, $userId)
 }
 
 // Posts people have flagged, most flagged first. Who flagged them isn't shown, not even to admins
-function getFlaggedPosts($db)
+function getFlaggedPosts($db, $perPage)
 {
     $query = $db->query('
-        SELECT p.id, p.content, p.thread_id, p.user_id, p.ts_created, u.username, t.title, COUNT(*) AS flags
+        SELECT p.id, p.content, p.thread_id, p.user_id, p.ts_created, u.username, t.title, COUNT(*) AS flags,
+            (SELECT COUNT(*) FROM posts WHERE thread_id = p.thread_id AND id <= p.id) AS place
         FROM votes AS v
         JOIN posts AS p ON v.post_id = p.id
         JOIN users AS u ON p.user_id = u.id
@@ -942,15 +943,17 @@ function getFlaggedPosts($db)
     $results = [];
     while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
         $row['ts_created'] = date('j M Y H:i', $row['ts_created']);
+        $row['page'] = (int) ceil($row['place'] / $perPage); // Of its thread as an admin sees it, held posts included
         $results[] = $row;
     }
     return $results;
 }
 
-function getPendingPosts($db)
+function getPendingPosts($db, $perPage)
 {
     $query = $db->query('
-        SELECT p.id, p.content, p.thread_id, p.user_id, p.ts_created, u.username, u.email, t.title
+        SELECT p.id, p.content, p.thread_id, p.user_id, p.ts_created, u.username, u.email, t.title,
+            (SELECT COUNT(*) FROM posts WHERE thread_id = p.thread_id AND id <= p.id) AS place
         FROM posts AS p
         JOIN users AS u ON p.user_id = u.id
         JOIN threads AS t ON p.thread_id = t.id
@@ -960,6 +963,7 @@ function getPendingPosts($db)
     $results = [];
     while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
         $row['ts_created'] = date('j M Y H:i', $row['ts_created']);
+        $row['page'] = (int) ceil($row['place'] / $perPage); // Of its thread as an admin sees it, held posts included
         $results[] = $row;
     }
     return $results;
@@ -2277,8 +2281,8 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
 } else if ($method === 'GET' && $uri === 'approvals') {
     if (!isAdmin($config))
         render(403, '403', $data);
-    $data['pending'] = getPendingPosts($db);
-    $data['flagged'] = getFlaggedPosts($db);
+    $data['pending'] = getPendingPosts($db, $perPage);
+    $data['flagged'] = getFlaggedPosts($db, $perPage);
     $data['more_pending'] = $data['pending_count'] > count($data['pending']);
     $data['more_flagged'] = $data['flagged_count'] > count($data['flagged']);
     render(200, 'approvals', $data);
