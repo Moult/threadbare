@@ -785,9 +785,9 @@ function validateThread($config, $baseurl, &$errors)
 
 function validatePost($config, $baseurl, &$errors)
 {
-    if (!isset($_POST['content']) || !is_string($_POST['content']) || strlen($_POST['content']) < 1 || strlen($_POST['content']) > 5000) {
-        $errors[] = 'Post content must not be blank or exceed 5000 characters.';
-    } else if (strlen(renderPost($_POST['content'])) > POST_HTML_MAX) {
+    if (!isset($_POST['content']) || !is_string($_POST['content']) || strlen($_POST['content']) < 1 || strlen($_POST['content']) > POST_MAX) {
+        $errors[] = 'Post content must not be blank or exceed 30,000 characters.';
+    } else if (preg_match(POST_TOO_NESTED, $_POST['content']) !== 0 || strlen(renderPost($_POST['content'])) > POST_HTML_MAX) {
         $errors[] = 'Post formatting is too complicated to show. Please simplify it.';
     } else if (!in_array($_SESSION['username'], $config['adminUsernames']) && !in_array($_SESSION['username'], $config['trustedUsernames']) && isSpam($config, $baseurl, $_POST['content'])) {
         $errors[] = 'Post body looks spamlike. Please reach out for help in the live chat.';
@@ -1241,7 +1241,11 @@ function addReactions($db, &$posts)
     }
 }
 
-const POST_HTML_MAX = 50000; // A post's HTML, ten times its longest Markdown; some Markdown (5000 >s) makes far more
+const POST_MAX = 30000; // A post's Markdown, in bytes: about 5,000 English words
+// Quotes and lists inside one another, opened on one line: > > > > or 1. 1. 1. Each level costs the renderer memory
+// for all the levels inside it, so a line of thousands would use up all PHP is allowed before POST_HTML_MAX is reached.
+const POST_TOO_NESTED = '/^[ \t]*+(?:(?:>|[-*+](?=[ \t])|[0-9]{1,9}+[.)](?=[ \t]))[ \t]*+){31}/m'; // A rule, ----------, is no list
+const POST_HTML_MAX = 300000; // A post's HTML, ten times its longest Markdown; some Markdown (30000 >s) makes far more
 
 // Posts are rendered when they're saved, as some Markdown takes a while. To render them again, for instance after
 // changing how they render, set posts.html to NULL: each is then rendered and saved the next time it's shown.
