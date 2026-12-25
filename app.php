@@ -1607,9 +1607,16 @@ function render($code, $template, $data, $cacheKey = NULL)
 
 class ForumMarkdown extends Parsedown
 {
+    private $inImage = FALSE;
+
     protected function inlineImage($excerpt)
     {
-        $element = parent::inlineImage($excerpt);
+        $this->inImage = TRUE; // Parsedown reads an image as a link first, and that link is never a video player
+        try {
+            $element = parent::inlineImage($excerpt);
+        } finally {
+            $this->inImage = FALSE;
+        }
         if ($element) {
             $element['element']['attributes']['loading'] = 'lazy';
         }
@@ -1619,10 +1626,48 @@ class ForumMarkdown extends Parsedown
     protected function inlineLink($excerpt)
     {
         $element = parent::inlineLink($excerpt);
-        if ($element) {
-            $element['element']['attributes']['rel'] = 'nofollow';
-        }
+        if (!$element)
+            return $element;
+        // [clip.mp4](https://...) is a player too, as the upload button writes a video that way. Only when the link's
+        // text is a video's name: a link with words or a picture of its own stays a link, and keeps them.
+        $text = (string) ($element['element']['handler']['argument'] ?? '');
+        if (!$this->inImage && $this->videoType($text) && ($video = $this->videoPlayer($element)))
+            return $video;
+        $element['element']['attributes']['rel'] = 'nofollow';
         return $element;
+    }
+
+    // The type of the video a name or path ends as, or NULL: clip.mp4 is one, /mp4 is not
+    private function videoType($name)
+    {
+        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'video/ogg'];
+        return $mime[strtolower(pathinfo('x' . trim($name), PATHINFO_EXTENSION))] ?? NULL;
+    }
+
+    // A link to a video file, as a player in its place; NULL for any other link
+    private function videoPlayer($element)
+    {
+        $href = $element['element']['attributes']['href'];
+        $url = parse_url($href);
+        // Web addresses only, with a host or without. Parsedown checks the address of a link or an image, but not of
+        // anything else, so a mailto: or javascript: one must not get this far.
+        if (!$url || !in_array(strtolower($url['scheme'] ?? 'http'), ['http', 'https'], TRUE))
+            return NULL;
+        $mimetype = $this->videoType($url['path'] ?? ''); // No path in http://example.com
+        if (!$mimetype)
+            return NULL;
+        return [
+            'extent' => $element['extent'],
+            'position' => $element['position'] ?? NULL,
+            'element' => [
+                'name' => 'video',
+                'attributes' => ['width' => '100%', 'controls' => true],
+                'element' => [ // Parsedown escapes the attributes
+                    'name' => 'source',
+                    'attributes' => ['src' => $href, 'type' => $mimetype],
+                ],
+            ],
+        ];
     }
 
     protected function inlineUrl($excerpt)
@@ -1644,24 +1689,8 @@ class ForumMarkdown extends Parsedown
                 ],
             ];
         }
-        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'video/ogg'];
-        $urlPath = strtolower((string) parse_url($element['element']['attributes']['href'], PHP_URL_PATH)); // None in http://example.com
-        foreach ($mime as $ext => $mimetype) {
-            if (str_ends_with($urlPath, $ext)) {
-                return [
-                    'extent' => $element['extent'],
-                    'position' => $element['position'],
-                    'element' => [
-                        'name' => 'video',
-                        'attributes' => ['width' => '100%', 'controls' => true],
-                        'element' => [ // Parsedown escapes the attributes
-                            'name' => 'source',
-                            'attributes' => ['src' => $element['element']['attributes']['href'], 'type' => $mimetype],
-                        ],
-                    ],
-                ];
-            }
-        }
+        if ($video = $this->videoPlayer($element))
+            return $video;
         $element['element']['attributes']['rel'] = 'nofollow';
         return $element;
     }
