@@ -343,9 +343,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
-// Reacting to a post, or flagging it, without loading the page again. The buttons are an ordinary form, which is what
-// happens without this script or when anything here goes wrong. With it the form is sent in the background, and the
-// post's line of buttons and reactions is replaced by the one in the page the server answers with.
+// Reacting to a post, or flagging it, without loading the page again. The buttons are an ordinary form around the
+// posts, which is what happens without this script or when anything here goes wrong. With it the form is sent in the
+// background, and the post's line of buttons and reactions is replaced by the one in the page the server answers with.
 document.addEventListener("submit", async (event) => {
   const form = event.target;
   const button = event.submitter;
@@ -362,23 +362,23 @@ document.addEventListener("submit", async (event) => {
     form.submit();
   };
 
-  const postId = form.elements.post_id.value;
+  const postId = button.value; // like or flag, with the post it is for
+  const current = button.closest(".metadata");
   const body = new URLSearchParams(new FormData(form));
   body.set(button.name, button.value);
-  form.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  current?.querySelectorAll("button").forEach((b) => { b.disabled = true; });
 
   try {
     const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" });
     if (!response.ok) return fallback();
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     const fresh = page.getElementById(postId)?.closest(".post")?.querySelector(".metadata");
-    const current = form.closest(".metadata");
     if (!fresh || !current) return fallback();
     current.replaceWith(document.adoptNode(fresh));
-    // Each answer carries a new token for forms, and old ones run out, so the page's other forms take the new one
-    const token = fresh.querySelector('input[name="csrf"]')?.value;
+    // Each answer carries a new token for forms, and old ones run out, so the page's forms take the new one
+    const token = page.querySelector('input[name="csrf"]')?.value;
     if (token) document.querySelectorAll('input[name="csrf"]').forEach((input) => { input.value = token; });
-    fresh.querySelector(`button[name="${button.name}"][value="${button.value}"]`)?.focus();
+    fresh.querySelector(`button[name="${button.name}"]`)?.focus();
   } catch (error) {
     fallback();
   }

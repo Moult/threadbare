@@ -785,9 +785,9 @@ function validateThread($config, $baseurl, &$errors)
 
 function validatePost($config, $baseurl, &$errors)
 {
-    if (!isset($_POST['content']) || !is_string($_POST['content']) || strlen($_POST['content']) < 1 || strlen($_POST['content']) > 5000) {
-        $errors[] = 'Post content must not be blank or exceed 5000 characters.';
-    } else if (strlen(renderPost($_POST['content'])) > POST_HTML_MAX) {
+    if (!isset($_POST['content']) || !is_string($_POST['content']) || strlen($_POST['content']) < 1 || strlen($_POST['content']) > POST_MAX) {
+        $errors[] = 'Post content must not be blank or exceed 30,000 characters.';
+    } else if (preg_match(POST_TOO_NESTED, $_POST['content']) !== 0 || strlen(renderPost($_POST['content'])) > POST_HTML_MAX) {
         $errors[] = 'Post formatting is too complicated to show. Please simplify it.';
     } else if (!in_array($_SESSION['username'], $config['adminUsernames']) && !in_array($_SESSION['username'], $config['trustedUsernames']) && isSpam($config, $baseurl, $_POST['content'])) {
         $errors[] = 'Post body looks spamlike. Please reach out for help in the live chat.';
@@ -1236,7 +1236,11 @@ function addReactions($db, &$posts)
     }
 }
 
-const POST_HTML_MAX = 50000; // A post's HTML, ten times its longest Markdown; some Markdown (5000 >s) makes far more
+const POST_MAX = 30000; // A post's Markdown, in bytes: about 5,000 English words
+// Quotes and lists inside one another, opened on one line: > > > > or 1. 1. 1. Each level costs the renderer memory
+// for all the levels inside it, so a line of thousands would use up all PHP is allowed before POST_HTML_MAX is reached.
+const POST_TOO_NESTED = '/^[ \t]*+(?:(?:>|[-*+](?=[ \t])|[0-9]{1,9}+[.)](?=[ \t]))[ \t]*+){31}/m'; // A rule, ----------, is no list
+const POST_HTML_MAX = 300000; // A post's HTML, ten times its longest Markdown; some Markdown (30000 >s) makes far more
 
 // Posts are rendered when they're saved, as some Markdown takes a while. To render them again, for instance after
 // changing how they render, set posts.html to NULL: each is then rendered and saved the next time it's shown.
@@ -1676,9 +1680,16 @@ function render($code, $template, $data, $cacheKey = NULL)
 
 class ForumMarkdown extends Parsedown
 {
+    private $inImage = FALSE;
+
     protected function inlineImage($excerpt)
     {
-        $element = parent::inlineImage($excerpt);
+        $this->inImage = TRUE; // Parsedown reads an image as a link first, and that link is never a video player
+        try {
+            $element = parent::inlineImage($excerpt);
+        } finally {
+            $this->inImage = FALSE;
+        }
         if ($element) {
             $element['element']['attributes']['loading'] = 'lazy';
         }
@@ -1688,10 +1699,48 @@ class ForumMarkdown extends Parsedown
     protected function inlineLink($excerpt)
     {
         $element = parent::inlineLink($excerpt);
-        if ($element) {
-            $element['element']['attributes']['rel'] = 'nofollow';
-        }
+        if (!$element)
+            return $element;
+        // [clip.mp4](https://...) is a player too, as the upload button writes a video that way. Only when the link's
+        // text is a video's name: a link with words or a picture of its own stays a link, and keeps them.
+        $text = (string) ($element['element']['handler']['argument'] ?? '');
+        if (!$this->inImage && $this->videoType($text) && ($video = $this->videoPlayer($element)))
+            return $video;
+        $element['element']['attributes']['rel'] = 'nofollow';
         return $element;
+    }
+
+    // The type of the video a name or path ends as, or NULL: clip.mp4 is one, /mp4 is not
+    private function videoType($name)
+    {
+        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'video/ogg'];
+        return $mime[strtolower(pathinfo('x' . trim($name), PATHINFO_EXTENSION))] ?? NULL;
+    }
+
+    // A link to a video file, as a player in its place; NULL for any other link
+    private function videoPlayer($element)
+    {
+        $href = $element['element']['attributes']['href'];
+        $url = parse_url($href);
+        // Web addresses only, with a host or without. Parsedown checks the address of a link or an image, but not of
+        // anything else, so a mailto: or javascript: one must not get this far.
+        if (!$url || !in_array(strtolower($url['scheme'] ?? 'http'), ['http', 'https'], TRUE))
+            return NULL;
+        $mimetype = $this->videoType($url['path'] ?? ''); // No path in http://example.com
+        if (!$mimetype)
+            return NULL;
+        return [
+            'extent' => $element['extent'],
+            'position' => $element['position'] ?? NULL,
+            'element' => [
+                'name' => 'video',
+                'attributes' => ['width' => '100%', 'controls' => true],
+                'element' => [ // Parsedown escapes the attributes
+                    'name' => 'source',
+                    'attributes' => ['src' => $href, 'type' => $mimetype],
+                ],
+            ],
+        ];
     }
 
     protected function inlineUrl($excerpt)
@@ -1713,24 +1762,8 @@ class ForumMarkdown extends Parsedown
                 ],
             ];
         }
-        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'video/ogg'];
-        $urlPath = strtolower((string) parse_url($element['element']['attributes']['href'], PHP_URL_PATH)); // None in http://example.com
-        foreach ($mime as $ext => $mimetype) {
-            if (str_ends_with($urlPath, $ext)) {
-                return [
-                    'extent' => $element['extent'],
-                    'position' => $element['position'],
-                    'element' => [
-                        'name' => 'video',
-                        'attributes' => ['width' => '100%', 'controls' => true],
-                        'element' => [ // Parsedown escapes the attributes
-                            'name' => 'source',
-                            'attributes' => ['src' => $element['element']['attributes']['href'], 'type' => $mimetype],
-                        ],
-                    ],
-                ];
-            }
-        }
+        if ($video = $this->videoPlayer($element))
+            return $video;
         $element['element']['attributes']['rel'] = 'nofollow';
         return $element;
     }
@@ -2305,14 +2338,22 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
         redirect($baseurl . 'login');
     checkCsrf($data);
     checkRateLimit($config, $data, 'vote', 30, 60);
-    $postId = isset($_POST['post_id']) ? (int) $_POST['post_id'] : 0;
+    // The thread page's buttons are named for what they do and carry the post they do it to: like=12, flag=12.
+    // post_id with vote=1 or vote=-1 is how pages loaded before that send it.
+    $vote = isset($_POST['vote']) && is_string($_POST['vote']) ? (int) $_POST['vote'] : 0;
+    $postId = isset($_POST['post_id']) && is_string($_POST['post_id']) ? (int) $_POST['post_id'] : 0;
+    foreach (['like' => 1, 'flag' => -1] as $name => $value) {
+        if (isset($_POST[$name]) && is_string($_POST[$name])) {
+            $vote = $value;
+            $postId = (int) $_POST[$name];
+        }
+    }
     $query = $db->prepare('SELECT id FROM posts WHERE id = :id AND user_id != :user_id AND is_approved = 1 LIMIT 1');
     $query->bindValue(':user_id', $_SESSION['user_id']);
     $query->bindValue(':id', $postId);
     $query->execute();
     if (!$query->fetch())
         redirect($baseurl . 'login');
-    $vote = isset($_POST['vote']) ? (int) $_POST['vote'] : 0;
     $page = isset($_POST['page']) ? (int) $_POST['page'] : 1;
     if (in_array($vote, [-1, 1])) {
         addVote($db, $postId, $vote);

@@ -2,6 +2,11 @@
 {{#can_edit}}
 <p><a href="{{baseurl}}thread/edit/{{id}}">Edit thread</a></p>
 {{/can_edit}}
+{{#is_logged_in}}
+<form action="{{baseurl}}vote" method="post" class="vote-form">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<input type="hidden" name="page" value="{{page}}">
+{{/is_logged_in}}
 <ol class="posts">
 {{#posts}}
     <li class="post{{#is_pending}} pending{{/is_pending}}">
@@ -18,20 +23,18 @@
             <a href="{{baseurl}}post/edit/{{id}}">edit</a>
             {{/can_edit}}
             {{#can_vote}}
-            <form action="{{baseurl}}vote" method="post" class="vote-form">
-              <input type="hidden" name="csrf" value="{{csrf}}">
-              <input type="hidden" name="post_id" value="{{id}}">
-              <input type="hidden" name="page" value="{{page}}">
-              <button name="vote" value="1" title="React" aria-pressed="{{#user_vote_is_upvoted}}true{{/user_vote_is_upvoted}}{{^user_vote_is_upvoted}}false{{/user_vote_is_upvoted}}">&#x1F5A4;</button>
-              <button name="vote" value="-1" title="Flag as offensive: only admins see flags, and not who sent them" aria-pressed="{{#user_vote_is_downvoted}}true{{/user_vote_is_downvoted}}{{^user_vote_is_downvoted}}false{{/user_vote_is_downvoted}}">&#x2691;</button>
-            </form>
+            <span class="vote">
+              <button name="like" value="{{id}}" title="React" aria-pressed="{{#user_vote_is_upvoted}}true{{/user_vote_is_upvoted}}{{^user_vote_is_upvoted}}false{{/user_vote_is_upvoted}}"><span class="words">{{#user_vote_is_upvoted}}liked{{/user_vote_is_upvoted}}{{^user_vote_is_upvoted}}like{{/user_vote_is_upvoted}}</span></button>
+              <button name="flag" value="{{id}}" title="Flag as offensive: only admins see flags, and not who sent them" aria-pressed="{{#user_vote_is_downvoted}}true{{/user_vote_is_downvoted}}{{^user_vote_is_downvoted}}false{{/user_vote_is_downvoted}}"><span class="words">{{#user_vote_is_downvoted}}flagged{{/user_vote_is_downvoted}}{{^user_vote_is_downvoted}}flag{{/user_vote_is_downvoted}}</span></button>
+            </span>
             {{/can_vote}}
             {{#flags}}
             <a href="{{baseurl}}approvals#flagged"><strong>&#x2691; {{flags}} flagged</strong></a>
             {{/flags}}
             {{#has_reactions}}
-            <span class="reactions">&#x1F5A4;
-              {{#reactions}}<a href="{{baseurl}}profile/{{user_id}}" class="avatar {{avatar}}" title="{{username}}" aria-label="{{username}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="{{initial}}" width="32" height="32" loading="lazy">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</a>{{/reactions}}
+            <span class="reactions"><span class="words">liked by</span>
+              {{#reactions}}<a href="{{baseurl}}profile/{{user_id}}" class="avatar {{avatar}}" title="{{username}}" data-initial="{{^avatar_file}}{{initial}}{{/avatar_file}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="{{username}}" width="32" height="32" loading="lazy">{{/avatar_file}}{{^avatar_file}}<span class="words">{{username}}</span>{{/avatar_file}}</a>
+              {{/reactions}}
             </span>
             {{/has_reactions}}
         </span>
@@ -41,6 +44,9 @@
     </li>
 {{/posts}}
 </ol>
+{{#is_logged_in}}
+</form>
+{{/is_logged_in}}
 {{#has_pagination}}
 <ol class="pagination">
     {{#pages}}
