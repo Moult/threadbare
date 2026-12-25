@@ -2228,14 +2228,22 @@ if ($method === 'GET' && preg_match('/^(p[0-9]{1,3})?$/', $uri, $queryString)) {
         redirect($baseurl . 'login');
     checkCsrf($data);
     checkRateLimit($config, $data, 'vote', 30, 60);
-    $postId = isset($_POST['post_id']) ? (int) $_POST['post_id'] : 0;
+    // The thread page's buttons are named for what they do and carry the post they do it to: like=12, flag=12.
+    // post_id with vote=1 or vote=-1 is how pages loaded before that send it.
+    $vote = isset($_POST['vote']) && is_string($_POST['vote']) ? (int) $_POST['vote'] : 0;
+    $postId = isset($_POST['post_id']) && is_string($_POST['post_id']) ? (int) $_POST['post_id'] : 0;
+    foreach (['like' => 1, 'flag' => -1] as $name => $value) {
+        if (isset($_POST[$name]) && is_string($_POST[$name])) {
+            $vote = $value;
+            $postId = (int) $_POST[$name];
+        }
+    }
     $query = $db->prepare('SELECT id FROM posts WHERE id = :id AND user_id != :user_id AND is_approved = 1 LIMIT 1');
     $query->bindValue(':user_id', $_SESSION['user_id']);
     $query->bindValue(':id', $postId);
     $query->execute();
     if (!$query->fetch())
         redirect($baseurl . 'login');
-    $vote = isset($_POST['vote']) ? (int) $_POST['vote'] : 0;
     $page = isset($_POST['page']) ? (int) $_POST['page'] : 1;
     if (in_array($vote, [-1, 1])) {
         addVote($db, $postId, $vote);
