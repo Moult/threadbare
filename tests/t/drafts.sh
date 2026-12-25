@@ -1,7 +1,7 @@
 # A refused reply comes back filled in, and the pages carry what the browser's drafts (site.js) go by
 source "$(dirname "$0")/../lib.sh"; start alice bob
 P alice post 'title=Hello' 'content=first' >/dev/null
-long="start of a long reply $(printf 'x%.0s' $(seq 5000))"
+long="start of a long reply $(printf 'x%.0s' $(seq 30000))"
 html=$(C -b "$(J bob)" --data-urlencode "csrf=$(csrf bob login)" --data-urlencode "content=$long" "$B/thread/1")
 check "a refused reply is refused" "$(echo "$html" | grep -c 'must not be blank or exceed')" 1
 check "and comes back in the box" "$(echo "$html" | grep -c '<textarea name="content" id="content">start of a long reply')" 1
