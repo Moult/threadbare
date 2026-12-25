@@ -10,7 +10,7 @@
 <ol class="threads">
     {{#threads}}
     <li class="thread{{#is_unread}} unread{{/is_unread}}">
-        <span class="avatar {{avatar}}">{{initial}}</span>
+        <span class="avatar {{avatar}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="{{initial}}" width="32" height="32" loading="lazy">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</span>
         <span class="thread-title"><a href="{{baseurl}}thread/{{id}}/p{{last_page}}">{{title}}</a></span>{{#is_unread}}<small> (New)</small>{{/is_unread}}<br>
         <span class="metadata">by <strong>{{username}}</strong>, <strong>{{total_posts}}</strong> replies,{{#tags}} tagged <strong>{{tags}}</strong>,{{/tags}} most recent by <strong>{{last_username}}</strong> {{ts_updated}}</span>
     </li>

@@ -20,7 +20,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_sqlite, curl, fileinfo, apcu
+          extensions: pdo_sqlite, curl, fileinfo, apcu, gd
           ini-values: apc.enable_cli=1
           tools: none
           coverage: none
