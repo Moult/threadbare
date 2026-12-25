@@ -36,7 +36,11 @@ sed -i -E "s/(\"time\";i:)[0-9]+/\1$(( $(date +%s) - 11 ))/" "$WORK/sessions/ses
 send bob $t vote post_id=1 vote=1 page=1 >/dev/null
 check "after ten seconds the same form counts again" "$(q 'SELECT COUNT(*) FROM votes')" 0
 
-check "every page loads the script that switches a sent form's buttons off" "$(C $B/ | grep -c 'src="[^"]*site.js" defer')" 1
+check "every page loads the script that switches a sent form's buttons off" "$(C $B/ | grep -c 'src="[^"]*site.js?v=[0-9]*" defer')" 1
 check "which is served" "$(status bob site.js)" 200
-check "and is the only script of the forum's own on a page" "$(page bob thread/1 | grep -o 'src="[^"]*\.js"' | grep -v -c 'site.js\|marked.min.js\|purify.min.js')" 0
+check "and is the only script of the forum's own on a page" "$(page bob thread/1 | grep -o 'src="[^"]*\.js[^"]*"' | grep -v -c 'site.js\|marked.min.js\|purify.min.js')" 0
+v=$(C $B/ | grep -o 'site.js?v=[0-9]*' | sed 's/.*=//')
+check "the script and stylesheet are asked for by when they last changed" "$(C $B/ | grep -c "style.css?v=$v\"")" 1
+touch -d '2030-01-01' "$APP/www/style.css"
+check "so a change to either gives pages a new address for both" "$(C -b "$(J bob)" $B/ | grep -c "site.js?v=$(date -d '2030-01-01' +%s)\"")" 1
 finish

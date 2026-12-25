@@ -1,7 +1,7 @@
 # Reacting without loading the page again is a script on top of the ordinary form, which still works by itself
 source "$(dirname "$0")/../lib.sh"; start alice bob
 P alice post 'title=Hello' 'content=first' >/dev/null
-check "the thread page loads the script for someone who can react" "$(page bob thread/1 | grep -c 'src="[^"]*site.js"')" 1
+check "the thread page loads the script for someone who can react" "$(page bob thread/1 | grep -c 'src="[^"]*site.js?v=[0-9]*"')" 1
 check "and the script handles the reaction buttons" "$(C $B/site.js | grep -c 'vote-form')" 1
 check "the buttons are still a form that posts to /vote" "$(page bob thread/1 | grep -c '<form action="[^"]*vote" method="post" class="vote-form">')" 1
 check "one form around every post, so no post's buttons start a new line in a text browser" "$(page bob thread/1 | tr -d '\n' | grep -c 'class="vote-form">.*<ol class="posts">.*</ol> *</form>')" 1

@@ -70,7 +70,10 @@ $basePath = rtrim(parse_url($baseurl, PHP_URL_PATH) ?? '', '/'); // '/forum' whe
 if ($basePath !== '' && ($uri === $basePath || str_starts_with($uri, $basePath . '/')))
     $uri = substr($uri, strlen($basePath));
 $uri = trim($uri, '/');
-$data = ['baseurl' => $baseurl, 'csrf' => $_SESSION['csrf'], 'captcha' => $config['hCaptchaSiteKey'], 'html_title' => $config['websiteTitle'], 'h1' => $config['websiteTitle'], 'blurb' => $config['blurb'], 'maxUploadMb' => $config['maxUploadMb']];
+// The stylesheet and script are asked for by when they last changed, so a browser or a CDN that kept the old ones
+// never pairs them with a new page: a page and its script must agree on what the page's forms send.
+$assets = max((int) @filemtime(__DIR__ . '/www/style.css'), (int) @filemtime(__DIR__ . '/www/site.js'));
+$data = ['baseurl' => $baseurl, 'assets' => $assets, 'csrf' => $_SESSION['csrf'], 'captcha' => $config['hCaptchaSiteKey'], 'html_title' => $config['websiteTitle'], 'h1' => $config['websiteTitle'], 'blurb' => $config['blurb'], 'maxUploadMb' => $config['maxUploadMb']];
 if (isset($_SESSION['username'])) {
     $data['is_logged_in'] = TRUE;
     $data['username'] = $_SESSION['username'];
