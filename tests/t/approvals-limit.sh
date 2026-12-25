@@ -13,4 +13,9 @@ check "at most 100 held posts" "$(grep -c 'approvals/reject-post/' "$WORK/approv
 check "says there are more held" "$(grep -c 'first 100 of 150 posts' "$WORK/approvals.html")" 1
 check "at most 100 flagged posts" "$(grep -c 'approvals/dismiss-flags/' "$WORK/approvals.html")" 100
 check "says there are more flagged" "$(grep -c '100 most flagged of 150 posts' "$WORK/approvals.html")" 1
+# Each has a link to where it is in its thread, to read it as it will look and see what it answers
+check "a held post links to its place in its thread" "$(grep -c 'href="[^"]*thread/1/p2#27">See it in its thread</a>' "$WORK/approvals.html")" 1
+check "which is the page an admin finds it on" "$(page admin thread/1/p2 | grep -c '<a id="27"></a>')" 1
+check "a flagged post does too" "$(grep -c 'href="[^"]*thread/1/p13#301">See it in its thread</a>' "$WORK/approvals.html")" 1
+check "on its page" "$(page admin thread/1/p13 | grep -c '<a id="301"></a>')" 1
 finish
