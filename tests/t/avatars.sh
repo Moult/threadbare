@@ -67,4 +67,24 @@ login newbie
 check "a user awaiting approval is told they can add one later" "$(page newbie profile/avatar | grep -c 'once an admin has approved')" 1
 check "and can't upload one" "$(up newbie -F avatar=@"$WORK/photo.png")" 403
 check "nor is anything saved" "$(ls "$APP/uploads/avatars" | grep -c "^$(q "SELECT id FROM users WHERE username = 'newbie'")-")" 0
+# In a browser without pictures the initial is still there, as the picture's alt text
+P alice post title=Again content=again >/dev/null
+up alice -F avatar=@"$WORK/photo.png" >/dev/null
+check "a picture's alt text is its owner's initial" "$(page guest thread/1 | grep -c '<img src="[^"]*avatars/[^"]*" alt="A" width="32"')" 1
+check "on the front page too, for both of her threads" "$(page guest '' | grep -c '<img src="[^"]*avatars/[^"]*" alt="A" width="32"')" 2
+
+# A phone's photo lying on its side, red on the left and blue on the right, which says its right side is the bottom
+if php -r 'exit(function_exists("exif_read_data") ? 0 : 1);'; then
+    php -r '$i = imagecreatetruecolor(200, 100); imagefilledrectangle($i, 0, 0, 99, 99, imagecolorallocate($i, 220, 20, 20));
+        imagefilledrectangle($i, 100, 0, 199, 99, imagecolorallocate($i, 20, 20, 220)); ob_start(); imagejpeg($i, NULL, 95); $jpeg = ob_get_clean();
+        $tiff = "II*\0" . pack("V", 8) . pack("v", 1) . pack("vvVvv", 0x0112, 3, 1, 6, 0) . pack("V", 0);
+        $exif = "Exif\0\0" . $tiff;
+        file_put_contents($argv[1], substr($jpeg, 0, 2) . "\xFF\xE1" . pack("n", strlen($exif) + 2) . $exif . substr($jpeg, 2));' "$WORK/sideways.jpg"
+    check "a sideways photo is taken" "$(up alice -F avatar=@"$WORK/sideways.jpg")" 303
+    file="$APP/uploads/$(q "SELECT avatar FROM users WHERE username = 'alice'")"
+    check "and turned the right way up: red above, blue below" "$(php -r '$i = imagecreatefromstring(file_get_contents($argv[1]));
+        $c = fn($y) => imagecolorsforindex($i, imagecolorat($i, 32, $y)); $top = $c(8); $bottom = $c(56);
+        echo ($top["red"] > 150 && $top["blue"] < 100 && $bottom["blue"] > 150 && $bottom["red"] < 100) ? "yes" : "no";' "$file")" yes
+    check "still 64 pixels square" "$(php -r '$s = getimagesize($argv[1]); echo $s[0], "x", $s[1];' "$file")" 64x64
+fi
 finish

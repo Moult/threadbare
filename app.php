@@ -1590,11 +1590,6 @@ function makeAvatar(int $userId, string $tmp): ?string
     $source = @imagecreatefromstring((string) file_get_contents($tmp));
     if (!$source)
         return NULL;
-    if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) { // Phones save photos sideways, saying which way is up
-        $angle = [3 => 180, 6 => 270, 8 => 90][(int) (@exif_read_data($tmp)['Orientation'] ?? 1)] ?? 0;
-        if ($angle)
-            $source = imagerotate($source, $angle, 0) ?: $source;
-    }
     $width = imagesx($source);
     $height = imagesy($source);
     $side = min($width, $height);
@@ -1603,6 +1598,14 @@ function makeAvatar(int $userId, string $tmp): ?string
     imagesavealpha($avatar, TRUE);
     imagefill($avatar, 0, 0, imagecolorallocatealpha($avatar, 0, 0, 0, 127));
     imagecopyresampled($avatar, $source, 0, 0, intdiv($width - $side, 2), intdiv($height - $side, 2), AVATAR_SIZE, AVATAR_SIZE, $side, $side);
+    unset($source);
+    // Phones save photos sideways, saying which way is up. Turned once it is small, which is less work than turning
+    // the photo itself, and the middle square is the same square either way up.
+    if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+        $angle = [3 => 180, 6 => 270, 8 => 90][(int) (@exif_read_data($tmp)['Orientation'] ?? 1)] ?? 0;
+        if ($angle)
+            $avatar = imagerotate($avatar, $angle, 0) ?: $avatar;
+    }
 
     $ext = function_exists('imagewebp') ? 'webp' : 'png';
     $path = 'avatars/' . $userId . '-' . bin2hex(random_bytes(8)) . '.' . $ext;

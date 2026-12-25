@@ -1,4 +1,4 @@
-{{#profile_avatar}}<span class="avatar avatar-large {{avatar}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="" width="64" height="64">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</span>{{/profile_avatar}}
+{{#profile_avatar}}<span class="avatar avatar-large {{avatar}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="{{initial}}" width="64" height="64">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</span>{{/profile_avatar}}
 <h2>{{profile_username}}'s Profile</h2>
 
 {{#can_edit}}
@@ -19,7 +19,7 @@
 <ol class="threads">
 {{#posts}}
     <li class="thread">
-        <span class="avatar {{avatar}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="" width="32" height="32" loading="lazy">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</span>
+        <span class="avatar {{avatar}}">{{#avatar_file}}<img src="{{baseurl}}files/{{avatar_file}}" alt="{{initial}}" width="32" height="32" loading="lazy">{{/avatar_file}}{{^avatar_file}}{{initial}}{{/avatar_file}}</span>
         <span class="thread-title"><a href="{{baseurl}}thread/{{id}}/latest">{{title}}</a></span><br>
         <span class="metadata">Thread started by <a href="{{baseurl}}profile/{{user_id}}">{{username}}</a>, posted {{ts_updated}}</span>
     </li>
