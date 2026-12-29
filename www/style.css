@@ -187,6 +187,21 @@ nav .logout button:hover {
 .post.pending {
     background-color: #fff8e1;
 }
+.copy-post {
+    margin: 0 0 0 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #e14658;
+    font: inherit;
+    cursor: pointer;
+}
+.copy-post:hover {
+    color: #db2339;
+}
+.copy-status:not(:empty) {
+    margin-left: 6px;
+}
 .approvals pre {
     white-space: pre-wrap;
 }

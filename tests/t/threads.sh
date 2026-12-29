@@ -9,6 +9,8 @@ check "listed under its tag" "$(C "$B/tag/question" | grep -c 'First thread')" 1
 check "unknown tag is 404" "$(C -o /dev/null -w '%{http_code}' "$B/tag/nope")" 404
 check "reply redirects to the post" "$(P bob thread/1 'content=A reply from bob')" 303
 check "reply shown" "$(page alice thread/1 | grep -c 'A reply from bob')" 1
+check "each post has a hidden copy button until JavaScript runs" "$(page alice thread/1 | grep -c 'class="copy-post" hidden')" 2
+check "each copy button has an accessible status" "$(page alice thread/1 | grep -c 'class="copy-status" role="status" aria-live="polite"')" 2
 check "reply mails the thread starter" "$(tail -1 "$WORK/mail.log" | grep -c 'alice@example.invalid')" 1
 check "author edits own post" "$(P bob post/edit/2 'content=Edited by bob')" 303
 check "edit shown" "$(page alice thread/1 | grep -c 'Edited by bob')" 1
