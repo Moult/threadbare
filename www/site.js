@@ -27,6 +27,27 @@ window.addEventListener("pageshow", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".post").forEach((post) => {
+    const button = post.querySelector(".copy-post");
+    const article = post.querySelector("article");
+    const status = post.querySelector(".copy-status");
+    if (!button || !article || !status) return;
+
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      status.textContent = "";
+      try {
+        await navigator.clipboard.writeText(article.innerText);
+        status.textContent = "Copied.";
+      } catch (error) {
+        console.error("Could not copy post text", error);
+        status.textContent = "Could not copy text. Check clipboard permissions.";
+      }
+    });
+  });
+});
+
+document.addEventListener("DOMContentLoaded", () => {
     // The list of threads: anywhere on a thread's row opens it
     document.querySelectorAll("ol.threads li.thread").forEach((li) => {
       li.addEventListener("click", () => { window.location.href = li.querySelector("a").href; });
